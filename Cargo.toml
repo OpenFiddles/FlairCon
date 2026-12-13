@@ -1,6 +1,6 @@
 [package]
 name = "magic-console-shell"
-version = "0.2.0"
+version = "0.4.0"
 edition = "2021"
 description = "Magic Console shell — OpenFiddles console UI in Rust + Slint (real UI elements)"
 license = "MIT"
@@ -9,6 +9,14 @@ license = "MIT"
 # default-features off keeps the dependency tree as light as Slint allows.
 [dependencies]
 slint = { version = "1", default-features = false, features = ["std", "backend-winit", "renderer-software", "compat-1-18"] }
+# Real local accounts (acct.json) + real .airp (zip) packages.
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+zip = { version = "2", default-features = false, features = ["deflate"] }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2" # process-group kill for launched .airp children
 
 [build-dependencies]
 slint-build = "1"

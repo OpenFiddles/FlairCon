@@ -1,0 +1,15 @@
+{
+  "accounts": [
+    {
+      "avatar_color": "#54677f",
+      "created_at": 0,
+      "id": "guest",
+      "last_played": null,
+      "pin_hash": null,
+      "salt": null,
+      "username": "Guest"
+    }
+  ],
+  "active_account": "guest",
+  "version": 1
+}

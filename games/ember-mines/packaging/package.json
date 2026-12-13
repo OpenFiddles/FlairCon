@@ -1,0 +1,17 @@
+{
+  "arch": [
+    "x86_64"
+  ],
+  "conflicts": [],
+  "description": "Ember Mines \u2014 Minesweeper 9x9 with 10 ember mines. A FlairCon game for FlairiumOS (Rust + Slint). Arrows/WASD cursor, Enter reveal, F flag, R restart, Esc quit.",
+  "format": 2,
+  "homepage": "https://github.com/OpenFiddles/FlairiumOS",
+  "icon": "",
+  "license": "MIT",
+  "maintainer": "OpenFiddles",
+  "name": "ember-mines",
+  "provides": [],
+  "release": 1,
+  "requires": {},
+  "version": "1.0.0"
+}

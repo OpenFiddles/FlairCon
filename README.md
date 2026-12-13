@@ -1,4 +1,4 @@
-# Magic Console Shell 🎮 v0.3
+# Magic Console Shell 🎮 v0.4
 
 Game-first console shell for OpenFiddles, built with **Rust + Slint** —
 real declarative UI elements (cards, pills, buttons, focus states),
@@ -11,26 +11,75 @@ limitations), ships as **one big `.airp`**, controller/keyboard navigable.
 ![Launch screen](magic-console-gui-launch.png)
 ![Animation](magic-console-anim.gif)
 
-## Mockup screens (v0.3)
+## Screens (v0.4)
 
-Full console mockups, all real Slint elements, all reachable in-app and
-renderable headless with `--screen <name>`:
+All real Slint elements, all reachable in-app and renderable headless
+with `--screen <name>`. Profiles/sign-up/PIN, Games tiles, the security
+prompt, dock and switcher now run on **real local accounts and real
+`.airp` packages** (below); setup/keyboard/cursor are still mockups:
 
 | Screen | Shot | What it shows |
 |---|---|---|
-| Profiles | `mockup-profiles.png` | "Who's playing?" — Alyshia / Guest / Player 2 / Add player, sign-up + guest entry |
-| Sign up | `mockup-signup.png` | Create player: username, avatar colors, PIN, live preview card |
+| Profiles | `mockup-profiles.png` | "Who's playing?" — real accounts from `acct.json` + Add player, sign-up + guest entry |
+| Sign up | `mockup-signup.png` | Create player for real: username (validated, unique), avatar color, optional PIN, live preview |
 | Setup | `mockup-setup.png` | First-boot wizard: Welcome / WiFi / Player / Display / Done, WiFi step |
-| Dock | `mockup-dock.png` | Guide-style dock pulled up over home: running apps, quick settings, profile |
+| Dock | `mockup-dock.png` | Guide-style dock over home: the real running `.airp` process (K closes it), quick settings, profile |
 | Keyboard | `mockup-keyboard.png` | On-screen QWERTY with highlighted key + search field |
 | Cursor | `mockup-cursor.png` | Mouse-cursor mode over a FruitVM app window |
-| Security | `mockup-security.png` | `.airp` permission prompt: signed, hash verified, permissions, thermal/power guard |
-| Games | `mockup-games.png` | SuperTuxKart, 0 A.D., Luanti, OpenArena, Xonotic, RetroArch with honest Porting/Planned chips |
-| Switcher | `mockup-switcher.png` | Open apps still running, resume where you left off |
+| Security | `mockup-security.png` | `.airp` prompt with the real filename, size, SHA-256 and manifest; Allow extracts + launches, Deny returns |
+| Games | `mockup-games.png` | Real `.airp` packages first (Ready), then SuperTuxKart, 0 A.D., Luanti, OpenArena, Xonotic, RetroArch with honest Porting/Planned chips |
+| Switcher | `mockup-switcher.png` | The real running app (name, version, pid); K closes it for real |
 | Launch | `mockup-launch.png` | "Launching Ember Racer.airp — one file, verified, sandboxed" |
 
-Home header now shows a switchable profile chip (whoever is playing),
-not a fixed name.
+Home header shows the active account from `acct.json` (switchable, not
+a fixed name), and the second home tile becomes the first real `.airp`
+package when one is present.
+
+## Real local accounts (`acct.json`)
+
+No server, no hardcoded players. First run seeds exactly one account —
+**Guest** (see `acct.sample.json`) — and sign-up creates real accounts.
+
+- Path: `$FLAIRCON_ACCT`, else `~/.config/flaircon/acct.json`, else
+  `./acct.json` when `HOME` is unset.
+- Schema v1: `{version, accounts: [{id, username, avatar_color,
+  pin_hash, salt, created_at, last_played}], active_account}`.
+- PIN is optional (4–8 digits), stored only as
+  `hex(SHA-256(salt_hex + ":" + pin))` with a per-account random salt —
+  never plaintext. It is a local profile lock, not a vault: short PINs
+  are brute-forceable offline, so don't reuse a real password.
+- Sign-in sets `active_account` + `last_played` and persists atomically
+  (temp file + rename). PIN accounts get a PIN-pad screen.
+- CLI proof: `--acct list`, `--acct add <username> [pin] [color]`
+  (color = palette name like `ember`/`sky` or `#rrggbb`),
+  `--acct whoami`, `--acct signin <username> [pin]`.
+
+## Real `.airp` packages
+
+Contract (AirP format 2): a `.airp` is a zip with `package.json` at the
+root (`name, version, description, maintainer, license, arch, sha256, …`)
+and payload entrypoint `files/bin/<name>`.
+
+- Scan dir: `$FLAIRCON_AIRP_DIR`, else `./airp`. Real packages appear in
+  Games (Ready) and on home; broken packages are reported by
+  `--airp list` and never offered as tiles.
+- The security prompt shows the actual filename, size, SHA-256 of the
+  file (computed by the shell) and manifest fields. **Allow** extracts
+  to `$FLAIRCON_CACHE` (else `~/.cache/flaircon/<name>-<version>`,
+  freshly per launch; path-traversal and symlink entries are refused),
+  `chmod +x` the entrypoint, and launches it with a scrubbed
+  environment (only `PATH`, `DISPLAY`, `HOME`, `FLAIRCON_*`, plus
+  `FLAIRCON_ACCOUNT`/`FLAIRCON_AIRP_NAME`/`FLAIRCON_AIRP_VERSION`),
+  cwd = extraction dir. Dock/switcher track the real child; **K**
+  closes it (whole process group).
+- Extra launch args: `$FLAIRCON_LAUNCH_ARGS` (whitespace-split), e.g.
+  `FLAIRCON_LAUNCH_ARGS="--screenshot /tmp/game.png"`.
+- CLI proof: `--airp list`;
+  `--airp launch <name> [--headless-test] [-- args...]` — headless-test
+  launches, waits briefly (`$FLAIRCON_TEST_WAIT_MS`, default 1500),
+  reports pid/exit, and kills it if still running. `--self-test-ui`
+  drives sign-up → PIN → security → Allow → close headless (point
+  `FLAIRCON_ACCT` at a temp file; it creates a `selftest` account).
 
 ## Why Slint
 
@@ -53,8 +102,9 @@ not a fixed name.
 ## Controls
 
 - Arrows / WASD / hjkl — move focus (home, profiles, games, switcher, keyboard)
-- Enter (A) — select / sign in / Allow; home tiles go through the
-  security prompt first, then the launch screen
+- Enter (A) — select / sign in / Allow; real packages go through the
+  security prompt first, then actually launch
+- K (in dock/switcher) — close the running app for real
 - Esc (B) — back / Deny / close dock; q / Esc on home — quit
 - Tab or D — pull up / close the dock
 - P — profiles · G — games · V — app switcher · Y — on-screen keyboard
@@ -74,8 +124,12 @@ use Slint's software renderer directly — no display needed:
 
 ```sh
 ./target/release/magic-console-shell --screenshot out.png [--screen NAME] [--select N]
-# screens: home launch profiles signup setup keyboard cursor security games switcher dock
+# screens: home launch profiles signup setup keyboard cursor security games switcher dock pin
+# screenshots show real data: acct.json accounts, real .airp tiles, real hash
 ./target/release/magic-console-shell --frames frames/   # animation frame sequence
+./target/release/magic-console-shell --acct list         # real accounts
+./target/release/magic-console-shell --airp list         # real packages
+./target/release/magic-console-shell --help              # everything
 ```
 
 ## Build on the phone (Termux)
@@ -107,15 +161,17 @@ The footer reads `$EMBERKEN_VERSION` or an `emberken.version` file if
 present. Dynamically pulling the newest EmberKen release and comparing
 versions is the next step (AirP signing/delta/rollback work).
 
-## Honest limitations (v0.3)
+## Honest limitations (v0.4)
 
-- Mockup/prototype: screens, navigation, profile selection state, dock
-  toggle and cursor movement are real UI behavior, but there is no account
-  server (sign-up creates nothing), no real game ports yet (chips say
-  Porting/Planned), no real sandbox/permission enforcement, and tiles
-  don't launch real apps — the security prompt and launch screen are the
-  designed flow, not enforced security yet.
-- UI prototype: tiles open the launch screen, they don't launch real apps yet.
+- Accounts and `.airp` launching are real (above), but there is **no
+  sandbox**: a launched package runs as your user with full filesystem
+  access. Extraction blocks path traversal/symlinks and the environment
+  is scrubbed, and the prompt shows the real SHA-256 for a human to
+  check — but **no signature is verified**. Only Allow packages you trust.
+- No account server/sync (local `acct.json` only), no real big-game
+  ports yet (chips say Porting/Planned), one real app runs at a time,
+  and setup/keyboard/cursor screens are still mockups. Mock home tiles
+  open a clearly-labeled preview, not a real app.
 - EmberKen auto-pull not implemented; battery/WiFi indicators are decorative.
 - Clock is UTC. Window is fixed 1280×720 design size (scales via Slint).
 - Slint is triple-licensed (GPL-3.0 / royalty-free / commercial) — fine for

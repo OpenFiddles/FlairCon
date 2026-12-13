@@ -1,0 +1,17 @@
+{
+  "arch": [
+    "x86_64"
+  ],
+  "conflicts": [],
+  "description": "Ember Snake \u2014 eat embers, grow, and speed up without biting yourself. A FlairCon game for FlairiumOS (Rust + Slint). Arrows/WASD, P pause, R restart, Esc quit.",
+  "format": 2,
+  "homepage": "https://github.com/OpenFiddles/FlairiumOS",
+  "icon": "",
+  "license": "MIT",
+  "maintainer": "OpenFiddles",
+  "name": "ember-snake",
+  "provides": [],
+  "release": 1,
+  "requires": {},
+  "version": "1.0.0"
+}

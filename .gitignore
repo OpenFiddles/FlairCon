@@ -1,1 +1,3 @@
 /target
+games/*/target
+games/*/packaging/files/bin/*

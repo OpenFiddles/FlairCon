@@ -1,6 +1,7 @@
 // Magic Console shell — real declarative UI elements (Slint).
 // OpenFiddles · sky #87CEFA + softened ember on deep night blue.
-// v0.3 mockup screens: profiles, signup, setup, dock, keyboard,
+// v0.4: real local accounts (acct.json) + real .airp scanning/launching;
+// profiles, signup, setup, dock, keyboard,
 // cursor mode, security prompt, games library, app switcher, launch.
 
 export struct Tile {
@@ -17,6 +18,16 @@ export struct Profile {
     sub: string,
     c1: color,
     c2: color,
+}
+
+export struct GameTile {
+    name: string,
+    sub: string,
+    glyph: string,
+    c1: color,
+    c2: color,
+    status: string,   // "Ready" for a real .airp, else Porting/Planned
+    is-real: bool,
 }
 
 component TileCard inherits Rectangle {
@@ -199,7 +210,8 @@ component KeyCap inherits Rectangle {
     in property <string> label;
     in property <bool> focused: false;
     in property <length> key-width: 86px;
-    width: key-width; height: 64px;
+    in property <length> key-height: 64px;
+    width: key-width; height: key-height;
     border-radius: 14px;
     background: focused ? @linear-gradient(135deg, #ff8c42, #ffb347) : #ffffff1c;
     border-width: focused ? 3px : 1px;
@@ -227,10 +239,47 @@ export component AppWindow inherits Window {
     default-font-family: "DejaVu Sans";
 
     // page: 0 home, 1 launch, 2 profiles, 3 signup, 4 setup,
-    //       5 keyboard, 6 cursor, 7 security, 8 games, 9 switcher
+    //       5 keyboard, 6 cursor, 7 security, 8 games, 9 switcher, 10 PIN
     in-out property <int> selected: 1;
     in-out property <int> page: 0;
-    in-out property <int> profile: 0;
+    in-out property <int> profile: 0; // focus index into profiles (incl. Add)
+    // active account (from acct.json, set by Rust)
+    in-out property <string> active-name: "Guest";
+    in-out property <string> active-initial: "G";
+    in-out property <color> active-c1: #54677f;
+    in-out property <color> active-c2: #8fa6bf;
+    // sign-up form (real: creates an acct.json account)
+    in-out property <string> signup-username: "";
+    in-out property <string> signup-pin: "";
+    in-out property <int> signup-color: 0;
+    in-out property <string> signup-error: "";
+    in-out property <string> signup-initial: "?";
+    in-out property <string> signup-hint: "Letters, numbers, _ - . · 2-24 characters";
+    // PIN entry for a PIN-protected profile
+    in-out property <string> pin-name: "";
+    in-out property <string> pin-initial: "?";
+    in-out property <color> pin-c1: #54677f;
+    in-out property <color> pin-c2: #8fa6bf;
+    in-out property <int> pin-length: 0;
+    in-out property <string> pin-error: "";
+    // security prompt (real package data when sec-real)
+    in-out property <bool> sec-real: false;
+    in-out property <string> sec-title: "";
+    in-out property <string> sec-sub: "";
+    in-out property <string> sec-detail: "";
+    in-out property <string> sec-error: "";
+    // launch screen
+    in-out property <string> launch-name: "Ember Racer";
+    in-out property <string> launch-sub: "Launching Ember Racer.airp";
+    in-out property <string> launch-glyph: "▶";
+    in-out property <color> launch-c1: #e86a2a;
+    in-out property <color> launch-c2: #ffb347;
+    // real running process (dock / switcher)
+    in-out property <bool> has-running: false;
+    in-out property <string> running-name: "";
+    in-out property <string> running-sub: "";
+    in-out property <int> real-count: 0;
+    in-out property <string> games-sub: "Real open games, ported to Magic Console as one-file .airp packages.";
     in-out property <bool> dock-open: false;
     in-out property <bool> cursor-mode: false;
     in-out property <length> cursor-x: 760px;
@@ -256,7 +305,7 @@ export component AppWindow inherits Window {
         }
     }
 
-    property <[Tile]> tiles: [
+    in-out property <[Tile]> tiles: [
         { name: "FlairiumOS", sub: "Desktop · Plasma", glyph: "✦", c1: #2e7fc2, c2: #57b6f0 },
         { name: "Ember Racer", sub: "Racing · New", glyph: "▶", c1: #e86a2a, c2: #ffb347 },
         { name: "Games", sub: "Real open games", glyph: "◆", c1: #6d4fc2, c2: #a17fe8 },
@@ -267,14 +316,34 @@ export component AppWindow inherits Window {
         { name: "Settings", sub: "System", glyph: "⚙", c1: #54677f, c2: #8fa6bf },
     ];
 
-    property <[Profile]> profiles: [
-        { name: "Alyshia", initial: "A", sub: "Player 1 · signed in", c1: #e86a2a, c2: #ffb347 },
+    // Replaced by Rust from acct.json (+ an "Add player" card at the end).
+    in-out property <[Profile]> profiles: [
         { name: "Guest", initial: "G", sub: "Play without saving", c1: #54677f, c2: #8fa6bf },
-        { name: "Player 2", initial: "2", sub: "Local profile", c1: #2e7fc2, c2: #57b6f0 },
-        { name: "Add player", initial: "+", sub: "Sign up free", c1: #1f9d8f, c2: #4fd8c4 },
+        { name: "Add player", initial: "+", sub: "Create a local account", c1: #1f9d8f, c2: #4fd8c4 },
+    ];
+
+    // Replaced by Rust: real .airp packages first (Ready), then the
+    // honest Porting/Planned big-port cards below.
+    in-out property <[GameTile]> games: [
+        { name: "SuperTuxKart", sub: "Kart racing", glyph: "▶", c1: #2e7fc2, c2: #57b6f0, status: "Porting", is-real: false },
+        { name: "0 A.D.", sub: "Strategy", glyph: "◆", c1: #b8860b, c2: #ffd166, status: "Planned", is-real: false },
+        { name: "Luanti", sub: "Voxel sandbox", glyph: "▣", c1: #1f9d8f, c2: #4fd8c4, status: "Porting", is-real: false },
+        { name: "OpenArena", sub: "Arena shooter", glyph: "◎", c1: #c24f7e, c2: #f07fae, status: "Planned", is-real: false },
+        { name: "Xonotic", sub: "Fast FPS", glyph: "✦", c1: #6d4fc2, c2: #a17fe8, status: "Planned", is-real: false },
+        { name: "RetroArch", sub: "Retro library", glyph: "⬢", c1: #e86a2a, c2: #ffb347, status: "Porting", is-real: false },
     ];
 
     callback quit;
+    callback profile-selected(int);
+    callback guest-selected();
+    callback create-account();
+    callback signup-edited();
+    callback pin-key(string);
+    callback game-selected(int);
+    callback home-selected(int);
+    callback security-allow();
+    callback security-deny();
+    callback close-running();
 
     // ambient glows
     Rectangle {
@@ -292,6 +361,16 @@ export component AppWindow inherits Window {
     FocusScope {
         focus-on-click: true;
         key-pressed(event) => {
+            // typing pages: letters belong to the form / PIN pad
+            if (root.page == 3) { // sign up
+                if (event.text == Key.Return) { root.create-account(); return accept; }
+                if (event.text == Key.Escape) { root.page = 2; return accept; }
+                return reject; // let the focused text field have it
+            }
+            if (root.page == 10) { // PIN entry
+                root.pin-key(event.text);
+                return accept;
+            }
             // global shortcuts
             if (event.text == Key.Tab || event.text == "d") {
                 if (root.page == 0) { root.dock-open = !root.dock-open; return accept; }
@@ -319,15 +398,15 @@ export component AppWindow inherits Window {
                 }
                 return reject;
             }
-            if (root.page == 2) { // profiles
+            if (root.page == 2) { // profiles (real accounts + Add player)
                 if (event.text == Key.RightArrow || event.text == "d") {
-                    root.profile = min(root.profile + 1, 3); return accept;
+                    root.profile = min(root.profile + 1, root.profiles.length - 1); return accept;
                 }
                 if (event.text == Key.LeftArrow || event.text == "a") {
                     root.profile = max(root.profile - 1, 0); return accept;
                 }
                 if (event.text == Key.Return) {
-                    root.page = root.profile == 3 ? 3 : 0; return accept;
+                    root.profile-selected(root.profile); return accept;
                 }
                 if (event.text == Key.Escape || event.text == "q") { root.page = 0; return accept; }
                 return reject;
@@ -340,36 +419,40 @@ export component AppWindow inherits Window {
                 if (event.text == Key.Escape || event.text == "q") { root.page = 0; return accept; }
                 return reject;
             }
-            if (root.page == 8) { // games
-                if (event.text == Key.RightArrow) { root.game-focus = min(root.game-focus + 1, 5); return accept; }
+            if (root.page == 8) { // games (real .airp tiles + planned ports)
+                if (event.text == Key.RightArrow) { root.game-focus = min(root.game-focus + 1, root.games.length - 1); return accept; }
                 if (event.text == Key.LeftArrow) { root.game-focus = max(root.game-focus - 1, 0); return accept; }
-                if (event.text == Key.DownArrow) { root.game-focus = min(root.game-focus + 3, 5); return accept; }
+                if (event.text == Key.DownArrow) { root.game-focus = min(root.game-focus + 3, root.games.length - 1); return accept; }
                 if (event.text == Key.UpArrow) { root.game-focus = max(root.game-focus - 3, 0); return accept; }
-                if (event.text == Key.Return) { root.page = 7; return accept; }
+                if (event.text == Key.Return) { root.game-selected(root.game-focus); return accept; }
                 if (event.text == Key.Escape || event.text == "q") { root.page = 0; return accept; }
                 return reject;
             }
-            if (root.page == 9) { // switcher
-                if (event.text == Key.RightArrow) { root.switch-focus = min(root.switch-focus + 1, 3); return accept; }
-                if (event.text == Key.LeftArrow) { root.switch-focus = max(root.switch-focus - 1, 0); return accept; }
-                if (event.text == Key.Return) { root.page = 0; return accept; }
-                if (event.text == Key.Escape || event.text == "q") { root.page = 0; return accept; }
+            if (root.page == 9) { // switcher (real running process)
+                if (event.text == "k" || event.text == Key.Delete) {
+                    root.close-running(); return accept;
+                }
+                if (event.text == Key.Return || event.text == Key.Escape || event.text == "q") {
+                    root.page = 0; return accept;
+                }
                 return reject;
             }
             if (root.page == 7) { // security prompt: Enter = Allow, Esc = Deny
-                if (event.text == Key.Return) {
-                    root.launch-progress = 0; root.page = 1; return accept;
+                if (event.text == Key.Return) { root.security-allow(); return accept; }
+                if (event.text == Key.Escape || event.text == "q") {
+                    root.security-deny(); return accept;
                 }
-                if (event.text == Key.Escape || event.text == "q") { root.page = 0; return accept; }
                 return reject;
             }
-            if (root.page != 0) { // launch / signup / setup: back
-                if (event.text == Key.Return && root.page == 3) { root.page = 2; return accept; }
+            if (root.page != 0) { // launch / setup: back
                 if (event.text == Key.Return && root.page == 4) { root.page = 2; return accept; }
                 if (event.text == Key.Escape || event.text == "q") { root.page = 0; return accept; }
                 return reject;
             }
             // home
+            if (root.dock-open && (event.text == "k" || event.text == Key.Delete)) {
+                root.close-running(); return accept;
+            }
             if (root.dock-open && (event.text == Key.Escape || event.text == "q")) {
                 root.dock-open = false; return accept;
             }
@@ -388,7 +471,7 @@ export component AppWindow inherits Window {
             if (event.text == "s") { root.selected = min(root.selected + 4, 7); return accept; }
             if (event.text == "w") { root.selected = max(root.selected - 4, 0); return accept; }
             if (event.text == "a") { root.selected = max(root.selected - 1, 0); return accept; }
-            if (event.text == Key.Return) { root.page = 7; return accept; }
+            if (event.text == Key.Return) { root.home-selected(root.selected); return accept; }
             if (event.text == "q" || event.text == Key.Escape) { root.quit(); return accept; }
             return reject;
         }
@@ -431,14 +514,14 @@ export component AppWindow inherits Window {
                         padding: 8px; spacing: 12px;
                         Avatar {
                             size: 42px;
-                            initial: root.profiles[root.profile].initial;
-                            c1: root.profiles[root.profile].c1;
-                            c2: root.profiles[root.profile].c2;
+                            initial: root.active-initial;
+                            c1: root.active-c1;
+                            c2: root.active-c2;
                         }
                         VerticalLayout {
                             spacing: 0px;
                             Text {
-                                text: root.profiles[root.profile].name;
+                                text: root.active-name;
                                 font-size: 18px; font-weight: 700; color: white;
                             }
                             Text {
@@ -474,7 +557,7 @@ export component AppWindow inherits Window {
                         intro: root.intro;
                         pulse: root.pulse;
                         selected: root.selected == i;
-                        clicked => { root.selected = i; root.page = 7; }
+                        clicked => { root.selected = i; root.home-selected(i); }
                     }
                 }
                 Row {
@@ -484,7 +567,7 @@ export component AppWindow inherits Window {
                         intro: root.intro;
                         pulse: root.pulse;
                         selected: root.selected == i + 4;
-                        clicked => { root.selected = i + 4; root.page = 7; }
+                        clicked => { root.selected = i + 4; root.home-selected(i + 4); }
                     }
                 }
             }
@@ -492,7 +575,7 @@ export component AppWindow inherits Window {
             HorizontalLayout {
                 spacing: 14px;
                 Pill { label: root.emberken-status; accent: #7ee2a8; }
-                Pill { label: "ONE BIG .airp · signed · rollback ready"; accent: #ff9a50; }
+                Pill { label: root.real-count + " real .airp ready · G for Games"; accent: #ff9a50; }
                 Pill { label: "Tab · dock"; accent: #87cefa; }
                 Rectangle { horizontal-stretch: 1; }
                 Hints { a-label: "Play"; b-label: "Back"; }
@@ -526,36 +609,41 @@ export component AppWindow inherits Window {
                                 font-size: 18px; font-weight: 700; color: #87cefa;
                                 vertical-alignment: center;
                             }
-                            for app[i] in [
-                                { name: "Ember Racer", glyph: "▶", c1: #e86a2a, c2: #ffb347 },
-                                { name: "Qumi", glyph: "●", c1: #1f9d8f, c2: #4fd8c4 },
-                                { name: "FruitVM", glyph: "▣", c1: #c24f7e, c2: #f07fae },
-                                { name: "Settings", glyph: "⚙", c1: #54677f, c2: #8fa6bf },
-                            ]: Rectangle {
-                                width: 150px; height: 92px; border-radius: 20px;
-                                background: @linear-gradient(135deg, app.c1, app.c2);
-                                border-width: i == 0 ? 3px : 1px;
-                                border-color: i == 0 ? #ffffff : #ffffff33;
+                            if root.has-running: Rectangle {
+                                width: 300px; height: 92px; border-radius: 20px;
+                                background: @linear-gradient(135deg, root.launch-c1, root.launch-c2);
+                                border-width: 3px; border-color: #ffffff;
                                 VerticalLayout {
                                     padding: 12px; spacing: 4px;
-                                    Text { text: app.glyph; font-size: 26px; color: white; }
+                                    Text { text: root.launch-glyph; font-size: 26px; color: white; }
                                     Text {
-                                        text: app.name; font-size: 16px;
+                                        text: root.running-name; font-size: 16px;
                                         font-weight: 700; color: white;
                                     }
+                                    Text { text: root.running-sub; font-size: 13px; color: #ffffffcc; }
                                 }
                                 Rectangle {
                                     x: parent.width - 22px; y: 12px;
                                     width: 10px; height: 10px; border-radius: 5px;
                                     background: #7ee2a8;
+                                    opacity: 0.5 + 0.5 * root.pulse;
                                 }
+                            }
+                            if root.has-running: Btn {
+                                label: "Close (K)";
+                                clicked => { root.close-running(); }
+                            }
+                            if !root.has-running: Text {
+                                text: "Nothing running yet — launch a real .airp from Games (G).";
+                                font-size: 17px; color: #a9c8e8;
+                                vertical-alignment: center;
                             }
                             Rectangle { horizontal-stretch: 1; }
                             Avatar {
                                 size: 64px;
-                                initial: root.profiles[root.profile].initial;
-                                c1: root.profiles[root.profile].c1;
-                                c2: root.profiles[root.profile].c2;
+                                initial: root.active-initial;
+                                c1: root.active-c1;
+                                c2: root.active-c2;
                             }
                         }
                         HorizontalLayout {
@@ -588,7 +676,7 @@ export component AppWindow inherits Window {
             padding: 56px; spacing: 34px;
             ScreenTitle {
                 title: "Who's playing?";
-                sub: "Pick a player — everyone gets their own saves, settings and home.";
+                sub: "Pick a player — local accounts from acct.json on this console.";
             }
             Rectangle { vertical-stretch: 1; }
             HorizontalLayout {
@@ -619,14 +707,14 @@ export component AppWindow inherits Window {
                             horizontal-alignment: center;
                         }
                         if root.profile == i: Pill {
-                            label: i == 3 ? "Create account" : "Press A to sign in";
+                            label: i == root.profiles.length - 1 ? "Create account" : "Press A to sign in";
                             accent: #ff9a50;
                         }
                     }
                     TouchArea {
                         clicked => {
                             root.profile = i;
-                            root.page = i == 3 ? 3 : 0;
+                            root.profile-selected(i);
                         }
                     }
                 }
@@ -634,20 +722,21 @@ export component AppWindow inherits Window {
             Rectangle { vertical-stretch: 1; }
             HorizontalLayout {
                 spacing: 16px;
-                Btn { label: "Sign up — it's free"; primary: true; focused: root.profile == 3;
+                Btn { label: "Create a local account"; primary: true;
+                      focused: root.profile == root.profiles.length - 1;
                       clicked => { root.page = 3; } }
-                Btn { label: "Play as Guest"; clicked => { root.profile = 1; root.page = 0; } }
+                Btn { label: "Play as Guest"; clicked => { root.guest-selected(); } }
                 Rectangle { horizontal-stretch: 1; }
                 Hints { a-label: "Sign in"; b-label: "Back"; }
             }
         }
 
-        // ---------- SIGN UP ----------
+        // ---------- SIGN UP (creates a real acct.json account) ----------
         if root.page == 3: VerticalLayout {
             padding: 44px; spacing: 22px;
             ScreenTitle {
                 title: "Create your player";
-                sub: "One account for saves, friends and the AirP Store. Mockup — no server yet.";
+                sub: "A real local account, saved in acct.json on this console. No server, no email.";
             }
             HorizontalLayout {
                 spacing: 32px;
@@ -655,58 +744,66 @@ export component AppWindow inherits Window {
                 Panel {
                     horizontal-stretch: 3;
                     VerticalLayout {
-                        padding: 32px; spacing: 22px;
-                        Text { text: "Username"; font-size: 17px; font-weight: 700; color: #87cefa; }
+                        padding: 32px; spacing: 18px;
+                        Text { text: "Username (click and type)"; font-size: 17px; font-weight: 700; color: #87cefa; }
                         Rectangle {
                             height: 62px; border-radius: 16px;
                             background: #ffffff14;
                             border-width: 2px; border-color: #87cefa;
                             HorizontalLayout {
                                 padding-left: 20px; padding-right: 20px;
-                                Text {
-                                    text: "alyshia_plays";
+                                TextInput {
+                                    text <=> root.signup-username;
                                     font-size: 24px; font-weight: 700; color: white;
+                                    single-line: true;
                                     vertical-alignment: center;
-                                }
-                                Rectangle { horizontal-stretch: 1; }
-                                Text {
-                                    text: "available ✓";
-                                    font-size: 16px; color: #7ee2a8;
-                                    vertical-alignment: center;
+                                    horizontal-stretch: 1;
+                                    edited => { root.signup-edited(); }
+                                    accepted => { root.create-account(); }
                                 }
                             }
+                        }
+                        Text {
+                            text: root.signup-error != "" ? root.signup-error : root.signup-hint;
+                            font-size: 15px;
+                            color: root.signup-error != "" ? #ff9a9a : #a9c8e8;
                         }
                         Text { text: "Avatar color"; font-size: 17px; font-weight: 700; color: #87cefa; }
                         HorizontalLayout {
                             spacing: 16px;
-                            for c[i] in [#ff8c42, #87cefa, #4fd8c4, #f07fae, #a17fe8, #ffd166]:
+                            for c[i] in [#e86a2a, #2e7fc2, #1f9d8f, #c24f7e, #6d4fc2, #b8860b, #54677f, #2e9e5b]:
                             Rectangle {
                                 width: 52px; height: 52px; border-radius: 26px;
                                 background: c;
-                                border-width: i == 0 ? 4px : 1px;
-                                border-color: i == 0 ? #ffffff : #ffffff44;
+                                border-width: root.signup-color == i ? 4px : 1px;
+                                border-color: root.signup-color == i ? #ffffff : #ffffff44;
+                                TouchArea { clicked => { root.signup-color = i; } }
                             }
                             Rectangle { horizontal-stretch: 1; }
                         }
-                        Text { text: "PIN (keeps your profile yours)"; font-size: 17px; font-weight: 700; color: #87cefa; }
-                        HorizontalLayout {
-                            spacing: 14px;
-                            for i in 4: Rectangle {
-                                width: 54px; height: 64px; border-radius: 14px;
-                                background: #ffffff14;
-                                border-width: 1px; border-color: #ffffff2e;
-                                Text {
-                                    text: "●"; font-size: 22px; color: white;
-                                    horizontal-alignment: center; vertical-alignment: center;
+                        Text { text: "PIN — optional, 4-8 digits (stored salted + hashed, never plain)"; font-size: 17px; font-weight: 700; color: #87cefa; }
+                        Rectangle {
+                            width: 260px; height: 62px; border-radius: 16px;
+                            background: #ffffff14;
+                            border-width: 1px; border-color: #ffffff2e;
+                            HorizontalLayout {
+                                padding-left: 20px; padding-right: 20px;
+                                TextInput {
+                                    text <=> root.signup-pin;
+                                    font-size: 24px; font-weight: 700; color: white;
+                                    single-line: true;
+                                    input-type: InputType.password;
+                                    vertical-alignment: center;
+                                    horizontal-stretch: 1;
+                                    accepted => { root.create-account(); }
                                 }
                             }
-                            Rectangle { horizontal-stretch: 1; }
                         }
                         Rectangle { vertical-stretch: 1; }
                         HorizontalLayout {
                             spacing: 16px;
                             Btn { label: "Create player"; primary: true; focused: true;
-                                  clicked => { root.page = 2; } }
+                                  clicked => { root.create-account(); } }
                             Btn { label: "I already have an account";
                                   clicked => { root.page = 2; } }
                         }
@@ -719,27 +816,33 @@ export component AppWindow inherits Window {
                         Rectangle { vertical-stretch: 1; }
                         HorizontalLayout {
                             Rectangle { horizontal-stretch: 1; }
-                            Avatar { size: 170px; initial: "A"; c1: #e86a2a; c2: #ffb347; }
+                            Avatar {
+                                size: 170px;
+                                initial: root.signup-initial;
+                                c1: [#e86a2a, #2e7fc2, #1f9d8f, #c24f7e, #6d4fc2, #b8860b, #54677f, #2e9e5b][root.signup-color];
+                                c2: [#ffb347, #57b6f0, #4fd8c4, #f07fae, #a17fe8, #ffd166, #8fa6bf, #7ee2a8][root.signup-color];
+                            }
                             Rectangle { horizontal-stretch: 1; }
                         }
                         Text {
-                            text: "alyshia_plays"; font-size: 30px; font-weight: 800;
+                            text: root.signup-username == "" ? "your_name" : root.signup-username;
+                            font-size: 30px; font-weight: 800;
                             color: white; horizontal-alignment: center;
                         }
                         Text {
-                            text: "Level 1 · new player";
+                            text: "New local player";
                             font-size: 17px; color: #a9c8e8; horizontal-alignment: center;
                         }
                         HorizontalLayout {
                             Rectangle { horizontal-stretch: 1; }
-                            Pill { label: "Saves sync to your account"; accent: #7ee2a8; }
+                            Pill { label: "Saved in acct.json on this console"; accent: #7ee2a8; }
                             Rectangle { horizontal-stretch: 1; }
                         }
                         Rectangle { vertical-stretch: 1; }
                     }
                 }
             }
-            Hints { a-label: "Create"; b-label: "Back"; }
+            Hints { a-label: "Create (Enter)"; b-label: "Back (Esc)"; }
         }
 
         // ---------- FIRST-BOOT SETUP ----------
@@ -1028,23 +1131,28 @@ export component AppWindow inherits Window {
         }
 
         // ---------- SECURITY / .airp PERMISSION PROMPT ----------
+        // For a real package every field below is the actual file/manifest;
+        // for a mock tile it says so plainly. No signature check exists yet.
         if root.page == 7: VerticalLayout {
-            padding: 56px; spacing: 26px;
+            padding: 44px; spacing: 18px;
             Rectangle { vertical-stretch: 1; }
             HorizontalLayout {
                 Rectangle { horizontal-stretch: 1; }
                 Panel {
-                    width: 760px;
+                    width: 860px;
                     VerticalLayout {
-                        padding: 36px; spacing: 20px;
+                        padding: 32px; spacing: 16px;
                         HorizontalLayout {
                             spacing: 20px;
                             Rectangle {
                                 width: 84px; height: 84px; border-radius: 42px;
-                                background: @linear-gradient(135deg, #1f9d8f, #4fd8c4);
+                                background: root.sec-real
+                                    ? @linear-gradient(135deg, #1f9d8f, #4fd8c4)
+                                    : @linear-gradient(135deg, #54677f, #8fa6bf);
                                 drop-shadow-blur: 26px; drop-shadow-color: #4fd8c455;
                                 Text {
-                                    text: "✓"; font-size: 46px; font-weight: 800;
+                                    text: root.sec-real ? "✓" : "…";
+                                    font-size: 46px; font-weight: 800;
                                     color: white;
                                     horizontal-alignment: center; vertical-alignment: center;
                                 }
@@ -1052,32 +1160,27 @@ export component AppWindow inherits Window {
                             VerticalLayout {
                                 spacing: 4px;
                                 Text {
-                                    text: root.tiles[root.selected].name + ".airp";
+                                    text: root.sec-title;
                                     font-size: 32px; font-weight: 800; color: white;
                                 }
                                 Text {
-                                    text: "Signed by OpenFiddles · hash verified ✓";
-                                    font-size: 17px; color: #7ee2a8;
-                                }
-                                Text {
-                                    text: "One file. Sandboxed. Nothing else gets touched.";
-                                    font-size: 16px; color: #a9c8e8;
+                                    text: root.sec-sub;
+                                    font-size: 17px;
+                                    color: root.sec-real ? #7ee2a8 : #ffb347;
+                                    wrap: word-wrap;
                                 }
                             }
                         }
                         Rectangle { height: 1px; background: #ffffff22; }
                         Text {
-                            text: "This app is asking for:";
-                            font-size: 18px; font-weight: 700; color: #87cefa;
+                            text: root.sec-detail;
+                            font-size: 16px; color: #eaf4ff;
+                            wrap: word-wrap;
                         }
-                        for perm in [
-                            "Network — online play and updates",
-                            "Storage — its own save folder only",
-                            "GPU — full speed, inside the sandbox",
-                        ]: HorizontalLayout {
-                            spacing: 12px;
-                            Text { text: "✓"; font-size: 18px; font-weight: 800; color: #7ee2a8; }
-                            Text { text: perm; font-size: 18px; color: #eaf4ff; width: 620px; horizontal-alignment: left; }
+                        if root.sec-error != "": Text {
+                            text: root.sec-error;
+                            font-size: 16px; font-weight: 700; color: #ff9a9a;
+                            wrap: word-wrap;
                         }
                         Rectangle {
                             border-radius: 16px;
@@ -1087,20 +1190,21 @@ export component AppWindow inherits Window {
                                 padding: 16px; spacing: 12px;
                                 Text { text: "◆"; font-size: 20px; color: #ffb347; }
                                 Text {
-                                    text: "Hardware protection always on: temperature and power limits are enforced by EmberKen, so no app can fry the board.";
-                                    font-size: 16px; color: #ffe3cc;
+                                    text: "Honest limits: extraction blocks path traversal and the app gets a scrubbed environment, but it still runs as your user — this is not a sandbox yet, and no signature is verified. Only Allow packages you trust.";
+                                    font-size: 15px; color: #ffe3cc;
                                     wrap: word-wrap;
                                 }
                             }
                         }
                         HorizontalLayout {
                             spacing: 16px;
-                            Btn { label: "Allow & play"; primary: true; focused: true;
-                                  clicked => { root.launch-progress = 0; root.page = 1; } }
-                            Btn { label: "Deny"; clicked => { root.page = 0; } }
+                            Btn { label: root.sec-real ? "Allow & play" : "Preview launch";
+                                  primary: true; focused: true;
+                                  clicked => { root.security-allow(); } }
+                            Btn { label: "Deny"; clicked => { root.security-deny(); } }
                             Rectangle { horizontal-stretch: 1; }
                             Text {
-                                text: "Unsigned apps never run.";
+                                text: "Enter = Allow · Esc = Deny";
                                 font-size: 15px; color: #a9c8e8;
                                 vertical-alignment: center;
                             }
@@ -1114,96 +1218,64 @@ export component AppWindow inherits Window {
         }
 
         // ---------- GAMES LIBRARY ----------
+        // Tiles come from Rust: real .airp packages (Ready) first, then
+        // the big open-game ports with honest Porting/Planned chips.
         if root.page == 8: VerticalLayout {
-            padding: 56px; spacing: 28px;
+            padding: 36px; spacing: 16px;
             HorizontalLayout {
                 spacing: 18px;
                 ScreenTitle {
                     title: "Games";
-                    sub: "Real open games, ported to Magic Console as one-file .airp packages.";
+                    sub: root.games-sub;
                 }
                 Rectangle { horizontal-stretch: 1; }
-                Pill { label: "Honest status on every card"; accent: #ffb347; }
+                Pill { label: root.real-count + " real .airp · honest status on every card"; accent: #ffb347; }
             }
             GridLayout {
-                spacing: 24px;
+                spacing: 20px;
                 vertical-stretch: 1;
-                Row {
-                    for game[i] in [
-                        { name: "SuperTuxKart", sub: "Kart racing", glyph: "▶", c1: #2e7fc2, c2: #57b6f0, status: "Porting" },
-                        { name: "0 A.D.", sub: "Strategy", glyph: "◆", c1: #b8860b, c2: #ffd166, status: "Planned" },
-                        { name: "Luanti", sub: "Voxel sandbox", glyph: "▣", c1: #1f9d8f, c2: #4fd8c4, status: "Porting" },
-                    ]: Rectangle {
-                        border-radius: 26px;
-                        background: @linear-gradient(135deg, game.c1, game.c2);
-                        border-width: root.game-focus == i ? 4px : 1px;
-                        border-color: root.game-focus == i ? #ff9a50 : #ffffff2e;
-                        drop-shadow-blur: root.game-focus == i ? 36px : 16px;
-                        drop-shadow-color: root.game-focus == i ? #ff8c4288 : #00000066;
-                        drop-shadow-offset-y: 10px;
-                        transform-scale-x: (root.game-focus == i ? 1.04 : 1.0) * 100%;
-                        transform-scale-y: (root.game-focus == i ? 1.04 : 1.0) * 100%;
-                        transform-origin: { x: self.width / 2, y: self.height / 2 };
-                        animate transform-scale-x, transform-scale-y {
-                            duration: 240ms; easing: cubic-bezier(0.34, 1.56, 0.64, 1.0);
-                        }
-                        VerticalLayout {
-                            padding: 24px; spacing: 8px;
-                            Text { text: game.glyph; font-size: 52px; color: #ffffffdd; }
-                            Rectangle { vertical-stretch: 1; }
-                            Text {
-                                text: game.name; font-size: 28px;
-                                font-weight: 800; color: white;
-                            }
-                            Text { text: game.sub; font-size: 16px; color: #ffffffcc; }
-                            HorizontalLayout {
-                                Pill { label: game.status; accent: #ffb347; }
-                                Rectangle { horizontal-stretch: 1; }
-                            }
-                        }
-                        TouchArea { clicked => { root.game-focus = i; root.page = 7; } }
+                for game[i] in root.games: Rectangle {
+                    row: Math.floor(i / 3);
+                    col: Math.mod(i, 3);
+                    border-radius: 26px;
+                    background: @linear-gradient(135deg, game.c1, game.c2);
+                    border-width: root.game-focus == i ? 4px : 1px;
+                    border-color: root.game-focus == i ? #ff9a50 : #ffffff2e;
+                    drop-shadow-blur: root.game-focus == i ? 36px : 16px;
+                    drop-shadow-color: root.game-focus == i ? #ff8c4288 : #00000066;
+                    drop-shadow-offset-y: 10px;
+                    transform-scale-x: (root.game-focus == i ? 1.04 : 1.0) * 100%;
+                    transform-scale-y: (root.game-focus == i ? 1.04 : 1.0) * 100%;
+                    transform-origin: { x: self.width / 2, y: self.height / 2 };
+                    animate transform-scale-x, transform-scale-y {
+                        duration: 240ms; easing: cubic-bezier(0.34, 1.56, 0.64, 1.0);
                     }
-                }
-                Row {
-                    for game[i] in [
-                        { name: "OpenArena", sub: "Arena shooter", glyph: "◎", c1: #c24f7e, c2: #f07fae, status: "Planned" },
-                        { name: "Xonotic", sub: "Fast FPS", glyph: "✦", c1: #6d4fc2, c2: #a17fe8, status: "Planned" },
-                        { name: "RetroArch", sub: "Retro library", glyph: "⬢", c1: #e86a2a, c2: #ffb347, status: "Porting" },
-                    ]: Rectangle {
-                        border-radius: 26px;
-                        background: @linear-gradient(135deg, game.c1, game.c2);
-                        border-width: root.game-focus == i + 3 ? 4px : 1px;
-                        border-color: root.game-focus == i + 3 ? #ff9a50 : #ffffff2e;
-                        drop-shadow-blur: root.game-focus == i + 3 ? 36px : 16px;
-                        drop-shadow-color: root.game-focus == i + 3 ? #ff8c4288 : #00000066;
-                        drop-shadow-offset-y: 10px;
-                        transform-scale-x: (root.game-focus == i + 3 ? 1.04 : 1.0) * 100%;
-                        transform-scale-y: (root.game-focus == i + 3 ? 1.04 : 1.0) * 100%;
-                        transform-origin: { x: self.width / 2, y: self.height / 2 };
-                        animate transform-scale-x, transform-scale-y {
-                            duration: 240ms; easing: cubic-bezier(0.34, 1.56, 0.64, 1.0);
+                    VerticalLayout {
+                        padding: 16px; spacing: 4px;
+                        Text { text: game.glyph; font-size: 32px; color: #ffffffdd; }
+                        Rectangle { vertical-stretch: 1; }
+                        Text {
+                            text: game.name; font-size: 23px;
+                            font-weight: 800; color: white;
                         }
-                        VerticalLayout {
-                            padding: 24px; spacing: 8px;
-                            Text { text: game.glyph; font-size: 52px; color: #ffffffdd; }
-                            Rectangle { vertical-stretch: 1; }
-                            Text {
-                                text: game.name; font-size: 28px;
-                                font-weight: 800; color: white;
-                            }
-                            Text { text: game.sub; font-size: 16px; color: #ffffffcc; }
-                            HorizontalLayout {
-                                Pill { label: game.status; accent: #ffb347; }
-                                Rectangle { horizontal-stretch: 1; }
-                            }
+                        Text {
+                            text: game.sub; font-size: 15px; color: #ffffffcc;
+                            wrap: word-wrap;
                         }
-                        TouchArea { clicked => { root.game-focus = i + 3; root.page = 7; } }
+                        HorizontalLayout {
+                            Pill {
+                                label: game.status;
+                                accent: game.is-real ? #7ee2a8 : #ffb347;
+                            }
+                            Rectangle { horizontal-stretch: 1; }
+                        }
                     }
+                    TouchArea { clicked => { root.game-focus = i; root.game-selected(i); } }
                 }
             }
             HorizontalLayout {
                 spacing: 14px;
-                Pill { label: "Every game = one signed .airp"; accent: #7ee2a8; }
+                Pill { label: "Ready = real .airp on this console"; accent: #7ee2a8; }
                 Rectangle { horizontal-stretch: 1; }
                 Hints { a-label: "Details"; b-label: "Back"; }
             }
@@ -1214,35 +1286,24 @@ export component AppWindow inherits Window {
             padding: 56px; spacing: 30px;
             ScreenTitle {
                 title: "Open apps";
-                sub: "Everything keeps running. Jump back in exactly where you left it.";
+                sub: root.has-running
+                    ? "Your real .airp process, still running. K closes it."
+                    : "Nothing is running yet — launch a real .airp from Games (G).";
             }
             Rectangle { vertical-stretch: 1; }
             HorizontalLayout {
                 spacing: 26px;
-                for app[i] in [
-                    { name: "Ember Racer", sub: "Paused at lap 2", glyph: "▶", c1: #e86a2a, c2: #ffb347 },
-                    { name: "FruitVM", sub: "Android · 3 apps", glyph: "▣", c1: #c24f7e, c2: #f07fae },
-                    { name: "Qumi", sub: "Listening…", glyph: "●", c1: #1f9d8f, c2: #4fd8c4 },
-                    { name: "Settings", sub: "Display", glyph: "⚙", c1: #54677f, c2: #8fa6bf },
-                ]: Rectangle {
-                    height: 330px;
+                if root.has-running: Rectangle {
+                    width: 340px; height: 330px;
                     border-radius: 26px;
-                    background: @linear-gradient(160deg, app.c1, app.c2);
-                    border-width: root.switch-focus == i ? 4px : 1px;
-                    border-color: root.switch-focus == i ? #ffffff : #ffffff2e;
-                    drop-shadow-blur: root.switch-focus == i ? 40px : 18px;
-                    drop-shadow-color: #00000077;
+                    background: @linear-gradient(160deg, root.launch-c1, root.launch-c2);
+                    border-width: 4px; border-color: #ffffff;
+                    drop-shadow-blur: 40px; drop-shadow-color: #00000077;
                     drop-shadow-offset-y: 14px;
-                    transform-scale-x: (root.switch-focus == i ? 1.06 : 0.97) * 100%;
-                    transform-scale-y: (root.switch-focus == i ? 1.06 : 0.97) * 100%;
-                    transform-origin: { x: self.width / 2, y: self.height / 2 };
-                    animate transform-scale-x, transform-scale-y {
-                        duration: 240ms; easing: cubic-bezier(0.34, 1.56, 0.64, 1.0);
-                    }
                     VerticalLayout {
                         padding: 24px; spacing: 10px;
                         HorizontalLayout {
-                            Text { text: app.glyph; font-size: 44px; color: white; }
+                            Text { text: root.launch-glyph; font-size: 44px; color: white; }
                             Rectangle { horizontal-stretch: 1; }
                             Rectangle {
                                 width: 12px; height: 12px; border-radius: 6px;
@@ -1252,23 +1313,109 @@ export component AppWindow inherits Window {
                         }
                         Rectangle { vertical-stretch: 1; }
                         Text {
-                            text: app.name; font-size: 26px;
+                            text: root.running-name; font-size: 26px;
                             font-weight: 800; color: white;
                         }
-                        Text { text: app.sub; font-size: 16px; color: #ffffffcc; }
+                        Text { text: root.running-sub; font-size: 16px; color: #ffffffcc; }
                         Pill { label: "Still running"; accent: #7ee2a8; }
                     }
-                    TouchArea { clicked => { root.switch-focus = i; root.page = 0; } }
+                    TouchArea { clicked => { root.page = 0; } }
+                }
+                if root.has-running: VerticalLayout {
+                    spacing: 16px;
+                    Btn { label: "Close app (K)"; primary: true;
+                          clicked => { root.close-running(); } }
+                    Btn { label: "Back home"; clicked => { root.page = 0; } }
+                    Rectangle { vertical-stretch: 1; }
+                }
+                if !root.has-running: Panel {
+                    height: 220px; horizontal-stretch: 1;
+                    VerticalLayout {
+                        padding: 32px; spacing: 14px;
+                        Text {
+                            text: "No open apps";
+                            font-size: 28px; font-weight: 800; color: white;
+                        }
+                        Text {
+                            text: "When a real .airp game is running it shows up here and in the dock, and you can close it for real.";
+                            font-size: 17px; color: #a9c8e8; wrap: word-wrap;
+                        }
+                        HorizontalLayout {
+                            Btn { label: "Browse Games"; primary: true;
+                                  clicked => { root.page = 8; } }
+                            Rectangle { horizontal-stretch: 1; }
+                        }
+                    }
                 }
             }
             Rectangle { vertical-stretch: 1; }
             HorizontalLayout {
                 spacing: 14px;
                 Pill { label: "V · switcher"; accent: #87cefa; }
-                Pill { label: "Tab · dock"; accent: #87cefa; }
+                Pill { label: "K · close running app"; accent: #ff9a9a; }
                 Rectangle { horizontal-stretch: 1; }
                 Hints { a-label: "Resume"; b-label: "Back"; }
             }
+        }
+
+        // ---------- PIN ENTRY ----------
+        if root.page == 10: VerticalLayout {
+            padding: 56px; spacing: 26px;
+            Rectangle { vertical-stretch: 1; }
+            HorizontalLayout {
+                Rectangle { horizontal-stretch: 1; }
+                Panel {
+                    width: 520px;
+                    VerticalLayout {
+                        padding: 26px; spacing: 12px;
+                        HorizontalLayout {
+                            Rectangle { horizontal-stretch: 1; }
+                            Avatar { size: 80px; initial: root.pin-initial;
+                                     c1: root.pin-c1; c2: root.pin-c2; }
+                            Rectangle { horizontal-stretch: 1; }
+                        }
+                        Text {
+                            text: "Hi, " + root.pin-name;
+                            font-size: 32px; font-weight: 800; color: white;
+                            horizontal-alignment: center;
+                        }
+                        Text {
+                            text: "Enter your PIN (type it, or tap the pad)";
+                            font-size: 16px; color: #a9c8e8;
+                            horizontal-alignment: center;
+                        }
+                        HorizontalLayout {
+                            spacing: 12px;
+                            Rectangle { horizontal-stretch: 1; }
+                            for i in 8: Rectangle {
+                                width: 20px; height: 20px; border-radius: 10px;
+                                background: i < root.pin-length ? #ff8c42 : #ffffff22;
+                                border-width: 1px; border-color: #ffffff33;
+                            }
+                            Rectangle { horizontal-stretch: 1; }
+                        }
+                        if root.pin-error != "": Text {
+                            text: root.pin-error;
+                            font-size: 16px; font-weight: 700; color: #ff9a9a;
+                            horizontal-alignment: center;
+                        }
+                        for row in [["1", "2", "3"], ["4", "5", "6"], ["7", "8", "9"], ["⌫", "0", "✓"]]:
+                        HorizontalLayout {
+                            spacing: 14px;
+                            for key in row: KeyCap {
+                                label: key;
+                                key-width: 120px;
+                                key-height: 50px;
+                                TouchArea { clicked => { root.pin-key(key); } }
+                            }
+                        }
+                        Btn { label: "Cancel"; clicked => { root.pin-key("Escape"); } }
+                    }
+                }
+                Rectangle { horizontal-stretch: 1; }
+            }
+            Rectangle { vertical-stretch: 1; }
+            Hints { a-label: "Enter PIN"; b-label: "Cancel"; }
         }
 
         // ---------- LAUNCH ----------
@@ -1280,8 +1427,7 @@ export component AppWindow inherits Window {
                 Rectangle { horizontal-stretch: 1; }
                 Rectangle {
                     width: 190px; height: 190px; border-radius: 48px;
-                    background: @linear-gradient(135deg,
-                        root.tiles[root.selected].c1, root.tiles[root.selected].c2);
+                    background: @linear-gradient(135deg, root.launch-c1, root.launch-c2);
                     border-width: 2px; border-color: #ffffff33;
                     drop-shadow-blur: 50px + root.pulse * 26px; drop-shadow-color: #ff8c4255;
                     transform-scale-x: (1.0 + root.pulse * 0.02) * 100%;
@@ -1289,7 +1435,7 @@ export component AppWindow inherits Window {
                     transform-origin: { x: self.width / 2, y: self.height / 2 };
                     drop-shadow-offset-y: 18px;
                     Text {
-                        text: root.tiles[root.selected].glyph;
+                        text: root.launch-glyph;
                         font-size: 96px; color: white;
                         horizontal-alignment: center; vertical-alignment: center;
                     }
@@ -1297,13 +1443,12 @@ export component AppWindow inherits Window {
                 Rectangle { horizontal-stretch: 1; }
             }
             Text {
-                text: root.tiles[root.selected].name;
+                text: root.launch-name;
                 font-size: 54px; font-weight: 800; color: white;
                 horizontal-alignment: center;
             }
             Text {
-                text: "Launching " + root.tiles[root.selected].name
-                    + ".airp — one file, verified, sandboxed";
+                text: root.launch-sub;
                 font-size: 21px; color: #b9d4ee;
                 horizontal-alignment: center;
             }
@@ -1323,7 +1468,7 @@ export component AppWindow inherits Window {
                 Rectangle { horizontal-stretch: 1; }
             }
             Text {
-                text: "Signed ✓ · hardware limits enforced · EmberKen newest release · Esc to go back";
+                text: "Tab = dock · V = switcher · K there closes it · Esc to go back";
                 font-size: 16px; color: #87cefa;
                 horizontal-alignment: center;
             }

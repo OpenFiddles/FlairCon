@@ -1,0 +1,184 @@
+// Ember Snake — FlairCon game. Sky #87CEFA + ember orange on deep night.
+export struct Seg {
+    x: int,
+    y: int,
+    head: bool,
+}
+
+export component AppWindow inherits Window {
+    title: "Ember Snake";
+    width: 1280px;
+    height: 720px;
+    background: @linear-gradient(180deg, #071426 0%, #0b1e3a 55%, #12294f 100%);
+    default-font-family: "DejaVu Sans";
+
+    in property <[Seg]> segments;
+    in property <int> food-x: 18;
+    in property <int> food-y: 8;
+    in property <int> score: 0;
+    in property <int> best: 0;
+    in property <int> speed: 1;
+    in property <string> status: "";
+    in property <bool> over: false;
+    in property <bool> playing: true;
+    in property <duration> tick-interval: 170ms;
+    in-out property <float> intro: 0;
+    animate intro { duration: 600ms; easing: ease-out; }
+    property <float> phase: 0;
+    property <float> pulse: 0.5 + 0.5 * sin(phase * 360deg);
+    Timer {
+        interval: 33ms;
+        running: true;
+        triggered => { root.phase += 0.01; }
+    }
+    // Game clock — interval shrinks as the snake eats (speed-up).
+    Timer {
+        interval: root.tick-interval;
+        running: root.playing && !root.over;
+        triggered => { root.tick(); }
+    }
+
+    callback key(string);
+    callback tick;
+
+    Rectangle {
+        x: -160px; y: -200px; width: 520px; height: 520px; border-radius: 260px;
+        background: @radial-gradient(circle, #87cefa33, #87cefa00 70%);
+        opacity: 0.7 + 0.3 * root.pulse;
+    }
+    Rectangle {
+        x: parent.width - 400px; y: parent.height - 340px;
+        width: 580px; height: 580px; border-radius: 290px;
+        background: @radial-gradient(circle, #ff8c4229, #ff8c4200 70%);
+        opacity: 0.65 + 0.35 * (1.0 - root.pulse);
+    }
+
+    FocusScope {
+        focus-on-click: true;
+        init => { self.focus(); }
+        key-pressed(event) => {
+            if (event.text == Key.LeftArrow || event.text == "a" || event.text == "A") { root.key("left"); return accept; }
+            if (event.text == Key.RightArrow || event.text == "d" || event.text == "D") { root.key("right"); return accept; }
+            if (event.text == Key.UpArrow || event.text == "w" || event.text == "W") { root.key("up"); return accept; }
+            if (event.text == Key.DownArrow || event.text == "s" || event.text == "S") { root.key("down"); return accept; }
+            if (event.text == "r" || event.text == "R") { root.key("restart"); return accept; }
+            if (event.text == "p" || event.text == "P" || event.text == " ") { root.key("pause"); return accept; }
+            if (event.text == Key.Escape || event.text == "q" || event.text == "Q") { root.key("quit"); return accept; }
+            return reject;
+        }
+
+        Text {
+            x: 64px; y: 30px;
+            text: "EMBER SNAKE";
+            font-size: 50px; font-weight: 800; color: #eaf4ff;
+        }
+        Text {
+            x: 66px; y: 90px;
+            text: "Eat the embers. Don't bite yourself.";
+            font-size: 19px; color: #87cefa;
+        }
+        Rectangle {
+            x: parent.width - 524px; y: 36px; width: 140px; height: 72px;
+            border-radius: 18px; background: #ffffff14;
+            border-width: 1px; border-color: #ffffff2b;
+            Text { x: 0; y: 8px; width: parent.width; text: "SCORE"; font-size: 14px; font-weight: 700; color: #87cefa; horizontal-alignment: center; }
+            Text { x: 0; y: 28px; width: parent.width; text: root.score; font-size: 30px; font-weight: 800; color: white; horizontal-alignment: center; }
+        }
+        Rectangle {
+            x: parent.width - 364px; y: 36px; width: 140px; height: 72px;
+            border-radius: 18px; background: #ffffff14;
+            border-width: 1px; border-color: #ffffff2b;
+            Text { x: 0; y: 8px; width: parent.width; text: "BEST"; font-size: 14px; font-weight: 700; color: #87cefa; horizontal-alignment: center; }
+            Text { x: 0; y: 28px; width: parent.width; text: root.best; font-size: 30px; font-weight: 800; color: white; horizontal-alignment: center; }
+        }
+        Rectangle {
+            x: parent.width - 204px; y: 36px; width: 140px; height: 72px;
+            border-radius: 18px; background: #ff8c4226;
+            border-width: 1px; border-color: #ff8c4255;
+            Text { x: 0; y: 8px; width: parent.width; text: "SPEED"; font-size: 14px; font-weight: 700; color: #ffb347; horizontal-alignment: center; }
+            Text { x: 0; y: 28px; width: parent.width; text: "×" + root.speed; font-size: 30px; font-weight: 800; color: white; horizontal-alignment: center; }
+        }
+
+        // Board: 24x16 cells of 32px => 768x512
+        Rectangle {
+            x: (parent.width - 768px) / 2; y: 130px;
+            width: 768px; height: 512px;
+            border-radius: 22px;
+            background: #0a1830e6;
+            border-width: 1px; border-color: #87cefa38;
+            drop-shadow-blur: 34px; drop-shadow-color: #00000080; drop-shadow-offset-y: 14px;
+            opacity: root.intro;
+            clip: true;
+
+            // checkerboard hint
+            for i in 384: Rectangle {
+                x: mod(i, 24) * 32px; y: floor(i / 24) * 32px; width: 32px; height: 32px;
+                background: mod(mod(i, 24) + floor(i / 24), 2) == 0 ? #ffffff05 : #00000000;
+            }
+
+            // food: pulsing ember
+            Rectangle {
+                x: root.food-x * 32px + 5px; y: root.food-y * 32px + 5px;
+                width: 22px; height: 22px; border-radius: 11px;
+                background: @radial-gradient(circle, #ffd27a, #ff8c42 70%);
+                drop-shadow-blur: 14px + root.pulse * 12px;
+                drop-shadow-color: #ff8c42cc;
+                transform-scale-x: (0.9 + 0.2 * root.pulse) * 100%;
+                transform-scale-y: (0.9 + 0.2 * root.pulse) * 100%;
+                transform-origin: { x: self.width / 2, y: self.height / 2 };
+            }
+
+            for seg in root.segments: Rectangle {
+                x: seg.x * 32px + 2px; y: seg.y * 32px + 2px;
+                width: 28px; height: 28px;
+                border-radius: seg.head ? 13px : 9px;
+                background: seg.head
+                    ? @linear-gradient(135deg, #ffb347, #ff8c42)
+                    : @linear-gradient(135deg, #57b6f0, #2e7fc2);
+                border-width: seg.head ? 2px : 1px;
+                border-color: seg.head ? #ffffffcc : #87cefa55;
+                drop-shadow-blur: seg.head ? 18px : 6px;
+                drop-shadow-color: seg.head ? #ff8c4299 : #2e7fc266;
+                animate x, y { duration: 90ms; easing: ease-out; }
+                if seg.head: Rectangle {
+                    x: 7px; y: 7px; width: 6px; height: 6px; border-radius: 3px; background: #071426;
+                }
+                if seg.head: Rectangle {
+                    x: 16px; y: 7px; width: 6px; height: 6px; border-radius: 3px; background: #071426;
+                }
+            }
+
+            if root.over || !root.playing: Rectangle {
+                x: 0; y: 0; width: parent.width; height: parent.height;
+                border-radius: 22px;
+                background: #071426d9;
+                VerticalLayout {
+                    alignment: center;
+                    spacing: 14px;
+                    Text {
+                        text: root.over ? "Game Over" : "Paused";
+                        font-size: 56px; font-weight: 800; color: #eaf4ff;
+                        horizontal-alignment: center;
+                    }
+                    Text {
+                        text: root.status;
+                        font-size: 21px; color: #87cefa;
+                        horizontal-alignment: center;
+                    }
+                    Text {
+                        text: root.over ? "Press R to play again" : "Press P or Space to resume";
+                        font-size: 19px; font-weight: 700; color: white;
+                        horizontal-alignment: center;
+                    }
+                }
+            }
+        }
+
+        Text {
+            x: 0; y: parent.height - 48px; width: parent.width;
+            text: "← ↑ ↓ →  /  WASD  steer      P / Space  pause      R  restart      Esc / Q  quit";
+            font-size: 18px; font-weight: 600; color: #cfe6ff;
+            horizontal-alignment: center;
+        }
+    }
+}
