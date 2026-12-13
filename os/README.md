@@ -107,3 +107,14 @@ Luanti seeded low (view range 60, shaders/waving/clouds off).
 RAM tiers scale art cache/animation expectations: 1GB = low-memory
 mode, 2GB = standard, 4GB+ = full. Shell is a single 14MB Rust
 binary with software rendering — no GPU required.
+
+## ARM64 (aarch64) image
+
+Native ARM64 build: EmberKen arm64 kernel, Rust userland
+(flaircon-init PID1 in `flaircon-init/`, uutils coreutils), shell +
+Ember games + Luanti as aarch64 .airp, GRUB arm64-efi Flybuc with
+press-D admin menu, owner unlock, GPG-signed boot files, MOK-signed
+BOOTAA64.EFI (no shim; enroll cert for Secure Boot enforcement).
+No Alpine anywhere in the ARM64 image. Build: `build-image-arm64.sh`.
+Vectras: aarch64, virt machine, UEFI, virtio-gpu/ramfb, raw HDD,
+1GB min / 2GB recommended RAM. QEMU-proven shell home at 1GB and 2GB.

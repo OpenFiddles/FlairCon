@@ -1,0 +1,16 @@
+[package]
+name = "flaircon-init"
+version = "0.1.0"
+edition = "2021"
+description = "FlairCon OS PID 1 init (Rust, libc only): mounts, cgroup memory split, zram, DHCP, shell supervision"
+license = "GPL-3.0-or-later"
+
+[dependencies]
+libc = "=0.2.191"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"
