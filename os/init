@@ -1,0 +1,42 @@
+#!/bin/busybox sh
+# FlairCon initramfs PID 1: load storage/display drivers, mount root
+# (ext4 LABEL=flaircon), switch_root to OpenRC. Recovery cmdline
+# flaircon.recovery=1 drops to a root shell instead (admin-menu only;
+# GRUB password gates that entry).
+PATH=/bin:/sbin; export PATH
+mount -t proc proc /proc 2>/dev/null
+mount -t sysfs sysfs /sys 2>/dev/null
+mount -t devtmpfs devtmpfs /dev 2>/dev/null || { mount -t tmpfs tmpfs /dev; mknod /dev/console c 5 1; mknod /dev/null c 1 3; }
+mknod /serial c 4 64 2>/dev/null || true
+say() { printf 'FLAIRCON-INIT: %s\n' "$*" >> /serial 2>/dev/null; printf 'FLAIRCON-INIT: %s\n' "$*" > /dev/console 2>/dev/null; }
+KVER=$(ls /lib/modules 2>/dev/null | head -1)
+say "EmberKen $KVER"
+for m in ext4 virtio_blk virtio_pci virtio_pci_legacy_dev virtio_pci_modern_dev ahci ata_piix sd_mod nvme usb-storage uas xhci-hcd ehci-pci ohci-pci uhci-hcd drm drm_kms_helper simpledrm bochs virtio-gpu evdev hid usbhid; do
+  modprobe "$m" 2>/dev/null
+done
+say "devices: $(ls /dev | grep -E '^(vd|sd|nvme|mmcblk)' | tr '\n' ' ')"
+ROOTDEV=""
+n=0
+while [ "$n" -lt 15 ] && [ -z "$ROOTDEV" ]; do
+  for d in /dev/vd*[0-9] /dev/sd*[0-9] /dev/nvme*n*p* /dev/mmcblk*p*; do
+    [ -b "$d" ] || continue
+    if mount -t ext4 -o ro "$d" /newroot 2>/dev/null; then
+      if [ -d /newroot/opt/flaircon ]; then ROOTDEV="$d"; umount /newroot; break; fi
+      umount /newroot
+    fi
+  done
+  [ -n "$ROOTDEV" ] || sleep 1
+  n=$((n+1))
+done
+say "root device: $ROOTDEV"
+[ -n "$ROOTDEV" ] && mount -t ext4 -o rw,relatime "$ROOTDEV" /newroot || { say "FATAL: cannot mount root"; exec sh; }
+if grep -qw 'flaircon.recovery=1' /proc/cmdline; then
+  say "recovery mode: root shell (admin-gated at bootloader)"
+  mount --move /proc /newroot/proc 2>/dev/null; mount --move /sys /newroot/sys 2>/dev/null; mount --move /dev /newroot/dev 2>/dev/null
+  exec switch_root /newroot /bin/sh
+fi
+mount --move /proc /newroot/proc 2>/dev/null
+mount --move /sys /newroot/sys 2>/dev/null
+mount --move /dev /newroot/dev 2>/dev/null
+say "switch_root to FlairCon OS"
+exec switch_root /newroot /sbin/init
