@@ -119,3 +119,38 @@ GRUB (C), musl libc statically linked into the Rust binaries (C),
 firmware/UEFI, and — unless replaced — a `/bin/sh` (busybox C is the
 pragmatic pick; it would also cover `ps`/`mount`/`getty`/`udhcpc`
 fallback). No Alpine, no OpenRC, no shell-script init.
+
+## x86_64 image (same userland, rebuilt 2026-12-13)
+
+`build-image.sh` now mirrors the ARM64 build — the old Alpine/cage
+x86_64 image is replaced. No Alpine anywhere in the x86_64 image
+either (verified in build: no alpine/apk references in etc/scripts,
+no apk files in rootfs).
+
+- EmberKen x86_64 from release `ember-6.12.121-0353618`, hashes
+  verified against `SHA256SUMS-all` (kernel `8cc18204…`, modules
+  `7af7fdd0…`). Modules trimmed to console subset
+  (gpu/net/usb/hid/input/mmc/nvme/ata/scsi/block/virtio/char/
+  bluetooth/net/fs/crypto/lib/sound/block/arch), debug-stripped,
+  gzipped: 77MiB / 2075 modules (full tarball 1.6GB unstripped).
+- `flaircon-init` built `x86_64-unknown-linux-musl`, static-pie;
+  host tests 13 passed. uutils coreutils 0.13.0
+  `x86_64-unknown-linux-musl` official tarball sha256
+  `2f457e5cc3d29bf7b75de5bb2ef60dd6276d1df8b90694bd52b5ec818c738fa6`,
+  106 applets.
+- Shell: existing linuxkms glibc build + runtime-lib closure
+  (libinput/libxkbcommon/libudev/fontconfig/glibc…) in
+  `/lib/x86_64-linux-gnu`, interpreter symlink `/lib64/ld-linux…`
+  so .airp game binaries launch directly. Games: Ember
+  2048/Snake/Mines/Tri + Luanti x86_64 .airp in
+  `/var/lib/flaircon/airp`, acct.json Guest seed.
+- Boot: GPT, dual-signed shim -> MOK-signed grubx64.efi (+MokManager)
+  and BIOS core.img; press-D admin menu, owner unlock/relock,
+  GPG-signed kernel/initramfs/grub.cfg, MOK-signed kernel.
+- QEMU-proven (BIOS, virtio disk/GPU): shell home at 2GB and 1GB;
+  serial shows memory split + zram + bootloader-state from Rust init.
+- Non-Rust remainder, honestly: EmberKen kernel (C), GRUB/Flybuc (C),
+  busybox static (sh/getty/udhcpc fallback), glibc + runtime libs,
+  musl in static Rust binaries. Shell runs as uid 0 for KMS access
+  (same as ARM64; uid-1000 drop is TODO). Bare metal, enrolled-MOK
+  Secure Boot, WiFi, physical controllers untested.

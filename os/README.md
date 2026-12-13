@@ -1,16 +1,19 @@
 # FlairCon OS
 
-Bootable GPT disk image: EmberKen kernel + Alpine/cage userland +
-FlairCon shell (Slint/Rust) + real `.airp` games (Ember 2048, Ember
-Snake, Ember Mines, Luanti) + local `acct.json` accounts (Guest seed).
+Bootable GPT disk images (x86_64 + ARM64): EmberKen kernel + Rust
+userland (flaircon-init PID1, uutils coreutils — **no Alpine
+anywhere**) + FlairCon shell (Slint/Rust, direct KMS) + real `.airp`
+games (Ember 2048, Ember Snake, Ember Mines, Ember Tri, Luanti) +
+local `acct.json` accounts (Guest seed). See `RUST-USERLAND.md`.
 
-- Image: `flaircon-os.img` (see `SHA256SUMS`), compressed copy
-  `flaircon-os.img.xz` when present.
+- Images: `flaircon-os.img` (x86_64), `flaircon-os-arm64.img`
+  (see `SHA256SUMS`), compressed `.img.xz` copies alongside.
 - Write to USB/disk: `dd if=flaircon-os.img of=/dev/sdX bs=4M status=progress`
   (double-check the target device — dd erases it).
 - Boots UEFI (shim -> Flybuc/GRUB) and BIOS (GRUB core.img).
-- Normal boot goes straight to the FlairCon profile/home screen as
-  unprivileged user `flaircon`. Root account is locked.
+- Normal boot goes straight to the FlairCon home screen. Root account
+  is locked; the shell currently runs as uid 0 for direct-KMS access
+  (same on ARM64 — dropping to uid 1000 is a known TODO).
 
 ## Bootloader lock (the Ctrl+D menu)
 
@@ -39,7 +42,7 @@ the password is on the image; plaintext is held by OpenFiddles
    The ext4 root is writable for accounts/saves; a determined attacker
    with disk access can modify userland files. Boot files cannot be
    modified without breaking signatures above.
-4. **OS hardening**: root locked, shell unprivileged, acct.json PINs
+4. **OS hardening**: root locked, acct.json PINs
    salted-hashed, .airp SHA-256 shown/verified before launch, safe
    extraction (traversal/symlink refused).
 
@@ -51,16 +54,21 @@ DO NOT SHARE, do not commit. Losing them means re-keying + re-enrolling.
 
 ## Build
 
-`os-src/build-image.sh` (needs FlairiumOS repo toolchain/rootfs,
-EmberKen cache, shell release build, keys in `../keys`).
-Optional env: `SBSIGN`, `FLAIRCON_SHIM`, `FLAIRCON_MM`.
+`build-image.sh` (x86_64) / `build-image-arm64.sh` (ARM64), staged
+inputs under `~/workspace/your_files/flaircon-os/{x86,arm64}-build/`
+(EmberKen release assets hash-verified, Rust init + uutils, shell,
+games .airp, runtime libs), keys in `../keys`. EmberKen x86_64 from
+release `ember-6.12.121-0353618`; modules trimmed to console subset,
+debug-stripped and gzipped (full tarball is 1.6GB unstripped).
 
 ## Tested / untested
 
-Tested in QEMU (OVMF UEFI, virtio disk/GPU): GRUB menu, signed boot
-files accepted, EmberKen boot, root mount, OpenRC, cage session.
-Untested: bare-metal hardware, Secure Boot with enrolled MOK on real
-firmware, GPU acceleration (software rendering in QEMU), WiFi.
+Tested in QEMU (BIOS GRUB, virtio disk/GPU, 1GB + 2GB): GRUB menu,
+signed boot files accepted, EmberKen boot, root mount, Rust init
+(memory split + zram + bootloader-state on serial), shell home
+screenshot. Untested: bare-metal hardware, Secure Boot with enrolled
+MOK on real firmware, GPU acceleration (software rendering in QEMU),
+WiFi, physical controllers.
 
 ## Owner unlock / relock
 
@@ -100,9 +108,8 @@ engages only under real pressure, never routine paging.
 
 ## Performance on little hardware
 
-Lean services (dbus/seatd/elogind/dhcpcd only, no NetworkManager),
-CPU governor performance (schedutil fallback), mq-deadline IO
-scheduler for flash/SD, direct KMS shell (no compositor overhead),
+Rust PID1 + uutils, no init system overhead; direct KMS shell (no
+compositor),
 Luanti seeded low (view range 60, shaders/waving/clouds off).
 RAM tiers scale art cache/animation expectations: 1GB = low-memory
 mode, 2GB = standard, 4GB+ = full. Shell is a single 14MB Rust
@@ -115,6 +122,6 @@ Native ARM64 build: EmberKen arm64 kernel, Rust userland
 Ember games + Luanti as aarch64 .airp, GRUB arm64-efi Flybuc with
 press-D admin menu, owner unlock, GPG-signed boot files, MOK-signed
 BOOTAA64.EFI (no shim; enroll cert for Secure Boot enforcement).
-No Alpine anywhere in the ARM64 image. Build: `build-image-arm64.sh`.
+No Alpine anywhere in either image. Build: `build-image-arm64.sh`.
 Vectras: aarch64, virt machine, UEFI, virtio-gpu/ramfb, raw HDD,
 1GB min / 2GB recommended RAM. QEMU-proven shell home at 1GB and 2GB.
