@@ -29,6 +29,23 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 pub const SCHEMA_VERSION: u32 = 1;
 
+/// Default shell accent (softened fiery orange) when an account has no
+/// theme color yet — older acct.json files simply omit the field.
+pub const DEFAULT_THEME: &str = "#ff8c42";
+
+/// Theme palette offered in Settings (also accepted by name on the CLI).
+/// Curated to stay readable on the dark neutral shell.
+pub const THEME_PALETTE: &[(&str, &str)] = &[
+    ("ember", "#ff8c42"),
+    ("sky", "#87cefa"),
+    ("violet", "#a17fe8"),
+    ("green", "#7ee2a8"),
+    ("pink", "#f07fae"),
+    ("gold", "#ffd166"),
+    ("teal", "#4fd8c4"),
+    ("red", "#ff9a9a"),
+];
+
 /// Avatar palette offered at sign-up (also accepted by name on the CLI).
 pub const PALETTE: &[(&str, &str)] = &[
     ("ember", "#e86a2a"),
@@ -46,6 +63,10 @@ pub struct Account {
     pub id: String,
     pub username: String,
     pub avatar_color: String,
+    /// Per-user shell accent color ("#rrggbb"). Absent in older
+    /// acct.json files -> DEFAULT_THEME. Backward compatible.
+    #[serde(default = "default_theme")]
+    pub theme_color: String,
     #[serde(default)]
     pub pin_hash: Option<String>,
     #[serde(default)]
@@ -54,6 +75,10 @@ pub struct Account {
     pub created_at: i64,
     #[serde(default)]
     pub last_played: Option<i64>,
+}
+
+fn default_theme() -> String {
+    DEFAULT_THEME.to_string()
 }
 
 impl Account {
@@ -92,6 +117,7 @@ impl AcctFile {
                 id: "guest".to_string(),
                 username: "Guest".to_string(),
                 avatar_color: "#54677f".to_string(),
+                theme_color: DEFAULT_THEME.to_string(),
                 pin_hash: None,
                 salt: None,
                 created_at: now_unix(),
@@ -223,7 +249,11 @@ pub fn validate_pin(pin: &str) -> Result<(), String> {
 /// Accept a palette name ("ember") or a "#rrggbb" hex color.
 pub fn resolve_color(input: &str) -> Result<String, String> {
     let input = input.trim();
-    if let Some((_, hex)) = PALETTE.iter().find(|(n, _)| n.eq_ignore_ascii_case(input)) {
+    if let Some((_, hex)) = PALETTE
+        .iter()
+        .chain(THEME_PALETTE.iter())
+        .find(|(n, _)| n.eq_ignore_ascii_case(input))
+    {
         return Ok(hex.to_string());
     }
     let hex = input.strip_prefix('#').unwrap_or(input);
@@ -301,6 +331,7 @@ pub fn add_account(
     let account = Account {
         id: make_id(file, &username),
         username,
+        theme_color: DEFAULT_THEME.to_string(),
         avatar_color,
         pin_hash: pin_hash_v,
         salt,
@@ -324,4 +355,17 @@ pub fn sign_in(file: &mut AcctFile, username: &str, pin: &str) -> Result<Account
     file.accounts[idx].last_played = Some(now_unix());
     file.active_account = Some(file.accounts[idx].id.clone());
     Ok(file.accounts[idx].clone())
+}
+
+/// Set an account's theme/accent color (palette name or #rrggbb).
+/// Caller saves. Returns the resolved hex.
+pub fn set_theme(file: &mut AcctFile, username: &str, color: &str) -> Result<String, String> {
+    let hex = resolve_color(color)?;
+    let account = file
+        .accounts
+        .iter_mut()
+        .find(|a| a.username.eq_ignore_ascii_case(username.trim()))
+        .ok_or_else(|| format!("No account named '{username}' on this console."))?;
+    account.theme_color = hex.clone();
+    Ok(hex)
 }

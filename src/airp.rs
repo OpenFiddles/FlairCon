@@ -5,8 +5,18 @@
 //! ```json
 //! { "format": 2, "name": "ember-racer", "version": "1.0.0",
 //!   "description": "…", "maintainer": "OpenFiddles", "license": "MIT",
-//!   "arch": "any", "sha256": "…" }
+//!   "arch": ["x86_64"], "sha256": "…",
+//!   "compat": { "systems": ["flaircon", "flairiumos"],
+//!               "arch": ["x86_64"], "min_shell": "0.3",
+//!               "codename": "Magic Console" },
+//!   "images": { "icon": "files/share/images/icon.png",
+//!               "hero": "files/share/images/hero.png",
+//!               "screenshots": ["files/share/images/shot1.png"] } }
 //! ```
+//! `compat` says which OpenFiddles systems a package runs on; absent
+//! means unknown (old packages still parse and launch, badged as such).
+//! `images` paths live inside the payload; the shell reads them safely
+//! (png/jpg only, size-capped) for title-card art.
 //! and whose payload entrypoint is `files/bin/<name>` inside the zip.
 //! (An optional `entrypoint`/`bin`/`executable` manifest field may name a
 //! different file under `files/bin/`; only its basename is honored.)
@@ -74,6 +84,126 @@ pub struct Manifest {
     pub bin: Option<String>,
     #[serde(default)]
     pub executable: Option<String>,
+    #[serde(default)]
+    pub compat: Option<Compat>,
+    #[serde(default)]
+    pub images: Option<Images>,
+}
+
+
+/// This console's identity for compat checks.
+pub const SYSTEM_ID: &str = "flaircon";
+pub const SYSTEM_LABEL: &str = "FlairCon";
+pub const SYSTEM_CODENAME: &str = "Magic Console";
+pub const SHELL_VERSION: &str = env!("CARGO_PKG_VERSION");
+
+pub fn system_label(id: &str) -> String {
+    match id {
+        "flaircon" => "FlairCon".to_string(),
+        "flairiumos" => "FlairiumOS".to_string(),
+        "flairos" => "FlairOS".to_string(),
+        other => other.to_string(),
+    }
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+pub struct Compat {
+    #[serde(default)]
+    pub systems: Vec<String>,
+    #[serde(default)]
+    pub arch: Vec<String>,
+    #[serde(default)]
+    pub min_shell: Option<String>,
+    #[serde(default)]
+    pub codename: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+pub struct Images {
+    #[serde(default)]
+    pub icon: Option<String>,
+    #[serde(default)]
+    pub hero: Option<String>,
+    #[serde(default)]
+    pub screenshots: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum CompatStatus {
+    /// Declares this system + arch (+ shell version satisfied).
+    Compatible,
+    /// No compat block (old package): launchable, badged unknown.
+    Unknown,
+    /// Declares other systems/arch or needs a newer shell: blocked.
+    Incompatible(String),
+}
+
+fn version_tuple(v: &str) -> Vec<u64> {
+    v.split('.')
+        .map(|p| p.parse::<u64>().unwrap_or(0))
+        .collect()
+}
+
+impl Manifest {
+    pub fn compat_status(&self) -> CompatStatus {
+        let Some(compat) = &self.compat else {
+            return CompatStatus::Unknown;
+        };
+        if !compat.systems.is_empty()
+            && !compat
+                .systems
+                .iter()
+                .any(|s| s.eq_ignore_ascii_case(SYSTEM_ID))
+        {
+            let list: Vec<String> = compat.systems.iter().map(|s| system_label(s)).collect();
+            return CompatStatus::Incompatible(format!(
+                "built for {}, not {SYSTEM_LABEL} ({SYSTEM_CODENAME})",
+                list.join(", ")
+            ));
+        }
+        let host_arch = std::env::consts::ARCH;
+        if !compat.arch.is_empty()
+            && !compat
+                .arch
+                .iter()
+                .any(|a| a == "any" || a.eq_ignore_ascii_case(host_arch))
+        {
+            return CompatStatus::Incompatible(format!(
+                "built for {} — this console is {host_arch}",
+                compat.arch.join("/")
+            ));
+        }
+        if let Some(min) = &compat.min_shell {
+            if version_tuple(SHELL_VERSION) < version_tuple(min) {
+                return CompatStatus::Incompatible(format!(
+                    "needs shell >= {min} (this shell is {SHELL_VERSION})"
+                ));
+            }
+        }
+        CompatStatus::Compatible
+    }
+
+    /// Minimal badge line, e.g. "FlairCon ✓ · FlairiumOS ✓ · x86_64".
+    pub fn compat_badges(&self) -> String {
+        match &self.compat {
+            None => "Compatibility unknown".to_string(),
+            Some(compat) => {
+                let mut parts: Vec<String> = compat
+                    .systems
+                    .iter()
+                    .map(|s| format!("{} ✓", system_label(s)))
+                    .collect();
+                if !compat.arch.is_empty() {
+                    parts.push(compat.arch.join("/"));
+                }
+                if parts.is_empty() {
+                    "Compatibility unknown".to_string()
+                } else {
+                    parts.join(" · ")
+                }
+            }
+        }
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -410,6 +540,12 @@ pub fn launch(pkg: &Package, args: &[String], account: &str) -> Result<Running, 
     if let Some(err) = &pkg.error {
         return Err(format!("{} is not launchable: {err}", pkg.filename));
     }
+    if let CompatStatus::Incompatible(reason) = pkg.manifest.compat_status() {
+        return Err(format!(
+            "{} cannot run here: {reason}",
+            pkg.display_name()
+        ));
+    }
     let dir = extract(pkg)?;
     let entrypoint = dir.join(&pkg.entrypoint);
     let mut cmd = Command::new(&entrypoint);
@@ -451,6 +587,78 @@ pub fn launch(pkg: &Package, args: &[String], account: &str) -> Result<Running, 
         pid,
         extract_dir: dir,
     })
+}
+
+
+const MAX_IMAGE_BYTES: u64 = 8 * 1024 * 1024;
+
+/// Read a declared image entry from the package zip, safely: path must
+/// be a relative files/ path with a png/jpg/jpeg extension, entry size
+/// capped, magic bytes checked. Returns (bytes, extension).
+pub fn read_image(pkg: &Package, rel: &str) -> Option<(Vec<u8>, String)> {
+    let lower = rel.to_lowercase();
+    let ext = if lower.ends_with(".png") {
+        "png"
+    } else if lower.ends_with(".jpg") || lower.ends_with(".jpeg") {
+        "jpg"
+    } else {
+        return None;
+    };
+    if rel.starts_with('/') || rel.split('/').any(|p| p == ".." || p.is_empty()) {
+        return None;
+    }
+    if !rel.starts_with("files/") {
+        return None;
+    }
+    let file = std::fs::File::open(&pkg.path).ok()?;
+    let mut zip = zip::ZipArchive::new(file).ok()?;
+    let mut entry = zip.by_name(rel).ok()?;
+    if entry.size() > MAX_IMAGE_BYTES {
+        return None;
+    }
+    if let Some(mode) = entry.unix_mode() {
+        if mode & 0o170_000 == 0o120_000 {
+            return None; // symlink
+        }
+    }
+    let mut bytes = Vec::new();
+    entry.read_to_end(&mut bytes).ok()?;
+    let magic_ok = match ext {
+        "png" => bytes.starts_with(&[0x89, b'P', b'N', b'G']),
+        _ => bytes.starts_with(&[0xFF, 0xD8, 0xFF]),
+    };
+    if !magic_ok {
+        return None;
+    }
+    Some((bytes, ext.to_string()))
+}
+
+/// Extract hero/icon art to the cache and return file paths for the UI
+/// image loader. Cached by package file hash so rescans are cheap.
+pub fn art_paths(pkg: &Package) -> (Option<PathBuf>, Option<PathBuf>) {
+    let Some(images) = &pkg.manifest.images else {
+        return (None, None);
+    };
+    let dir = cache_base().join("art");
+    let stem = format!(
+        "{}-{}",
+        sanitize(&pkg.manifest.name),
+        &pkg.file_sha256[..12.min(pkg.file_sha256.len())]
+    );
+    let mut extract_one = |rel: &Option<String>, kind: &str| -> Option<PathBuf> {
+        let rel = rel.as_ref()?;
+        let (bytes, ext) = read_image(pkg, rel)?;
+        std::fs::create_dir_all(&dir).ok()?;
+        let path = dir.join(format!("{stem}-{kind}.{ext}"));
+        if !path.is_file() {
+            std::fs::write(&path, &bytes).ok()?;
+        }
+        Some(path)
+    };
+    let hero = extract_one(&images.hero, "hero")
+        .or_else(|| extract_one(&images.screenshots.first().cloned(), "hero"));
+    let icon = extract_one(&images.icon, "icon");
+    (hero, icon)
 }
 
 pub fn human_size(bytes: u64) -> String {

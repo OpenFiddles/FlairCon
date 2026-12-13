@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <!-- FlairCon cursor (normal). Hotspot: the ember dot at the tip, (16, 10).
+       Ember palette: baby sky blue #87CEFA + softened fiery orange #FF8C42. -->
+  <defs>
+    <linearGradient id="body" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#CDEFFF"/>
+      <stop offset="0.55" stop-color="#87CEFA"/>
+      <stop offset="1" stop-color="#6BB8EC"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#FF8C42" stop-opacity="0.85"/>
+      <stop offset="0.55" stop-color="#FF8C42" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#FF8C42" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="2" stdDeviation="2" flood-color="#0B2A3D" flood-opacity="0.35"/>
+    </filter>
+  </defs>
+  <g filter="url(#shadow)">
+    <path d="M16 10 L16 48 L25 40 L31 54 L37.5 51 L31.5 37.5 L46 37.5 Z"
+          fill="url(#body)" stroke="#FFFFFF" stroke-width="3"
+          stroke-linejoin="round" paint-order="stroke"/>
+  </g>
+  <circle cx="16" cy="10" r="9" fill="url(#glow)"/>
+  <circle cx="16" cy="10" r="3.2" fill="#FF8C42" stroke="#FFFFFF" stroke-width="1.2"/>
+  <circle cx="15" cy="9" r="1" fill="#FFFFFF" fill-opacity="0.9"/>
+</svg>

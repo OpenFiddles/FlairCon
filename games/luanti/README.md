@@ -1,8 +1,10 @@
 # Luanti for FlairCon
 
-Real `.airp` package: `airp/luanti-5.15.2.airp` (14,169,301 bytes,
-SHA-256 `875db862c39749a8cad80a76541a3442a5f5ba68c43601153a07fb5f0eebb7b1`,
-`airp verify` passes, 1,651 payload files).
+Real `.airp` package: `airp/luanti-5.15.2.airp` (15,582,780 bytes,
+SHA-256 `7d793dc4961880d344880718dee235fdbef526557315098cf8f9bda5ae37c57f`,
+`airp verify` passes, 1,654 payload files). Declares AirP
+`compat` (flaircon + flairiumos, x86_64, min shell 0.3, codename
+Magic Console) and `images` title art (below).
 
 ## What it is
 
@@ -34,6 +36,28 @@ package at `files/share/doc/<package>/copyright`.
   shell's extractor rejects symlinks).
 - `files/share/luanti/` — builtin/client/textures/fonts/games data
   (autopkgtest data excluded).
+- `files/share/images/{hero,icon,shot1}.png` — title art for
+  art-first shell/store UIs (hero/shot 1280x720, icon 512x512),
+  declared in `packaging/package.json` `images`.
+
+## Title art source / license
+
+Composed by `../../scripts/make_title_art.py` from Luanti's own
+bundled assets only: the Minetest Game screenshot
+(`share/luanti/games/minetest_game/screenshot.png`, upscaled with
+a night gradient + title for the hero) and the Luanti logo
+(`share/luanti/textures/base/pack/logo.png`, on night blue for
+the icon). Checked-in copies live in `images/` here; `package.sh`
+copies them into the payload so repackaging keeps them.
+
+Luanti code is LGPL-2.1-or-later; its textures and sounds
+(including the logo/screenshot assets above) are CC-BY-SA-3.0
+per `files/share/doc/luanti/copyright` in the package, and
+Minetest Game content carries its own per-file licenses in
+`files/share/doc/luanti-game-minetest/copyright`. The composed
+hero/icon/shot are adaptations of those CC-BY-SA-3.0 assets:
+attribution to the Luanti/Minetest contributors, same
+CC-BY-SA-3.0 terms for the adapted art.
 
 ## Repackage
 

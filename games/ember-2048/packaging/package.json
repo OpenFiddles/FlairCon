@@ -2,11 +2,29 @@
   "arch": [
     "x86_64"
   ],
+  "compat": {
+    "arch": [
+      "x86_64"
+    ],
+    "codename": "Magic Console",
+    "min_shell": "0.3",
+    "systems": [
+      "flaircon",
+      "flairiumos"
+    ]
+  },
   "conflicts": [],
   "description": "Ember 2048 \u2014 slide and merge tiles to reach the ember tile. A FlairCon game for FlairiumOS (Rust + Slint). Arrows/WASD, R restart, Esc quit.",
   "format": 2,
   "homepage": "https://github.com/OpenFiddles/FlairiumOS",
   "icon": "",
+  "images": {
+    "hero": "files/share/images/hero.png",
+    "icon": "files/share/images/icon.png",
+    "screenshots": [
+      "files/share/images/shot1.png"
+    ]
+  },
   "license": "MIT",
   "maintainer": "OpenFiddles",
   "name": "ember-2048",

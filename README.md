@@ -1,4 +1,4 @@
-# Magic Console Shell 🎮 v0.4
+# FlairCon Shell 🎮 v0.5 (Magic Console)
 
 Game-first console shell for OpenFiddles, built with **Rust + Slint** —
 real declarative UI elements (cards, pills, buttons, focus states),
@@ -11,7 +11,119 @@ limitations), ships as **one big `.airp`**, controller/keyboard navigable.
 ![Launch screen](magic-console-gui-launch.png)
 ![Animation](magic-console-anim.gif)
 
-## Screens (v0.4)
+
+![FlairCon home — Luanti hero art](xbox-home-luanti.png)
+![AirP Store](xbox-store.png)
+![Proof video poster](flaircon-luanti-register-poster.png)
+
+**Proof video:** [`flaircon-luanti-register.mp4`](flaircon-luanti-register.mp4)
+(44 s, 1280×720) — Games with no Luanti tile → Store install → tile
+registers → security prompt → Luanti main menu → Guide dock → Home
+hero art → cursor. Shell segments are rendered headlessly driving the
+real UI callbacks (`--demo-frames`); the Luanti segment is a real
+Xvfb/x11grab capture. (The sandbox lacks `libxkbcommon-x11`, so a live
+winit window can't be grabbed there; `--demo-register` runs the same
+flow in a real window where that library exists.)
+
+## v0.5 — Xbox-style UI, compat, store, settings, developer mode
+
+Design: cinematic art-first Home (focused game's hero art fills the
+background, compact card row low on screen, white focus ring, LB/RB
+tabs Home / My games & apps / Store / Settings, Guide dock). Layout
+inspiration only — OpenFiddles baby sky blue + softened fiery orange
+on dark neutral, no Xbox green/logos. UI slop removed: no gradient
+blobs, no fake chips; compat is one small text line where it matters.
+
+### AirP compat + images metadata
+
+`package.json` gains two backward-compatible blocks (old packages
+without them still parse; compat shows as "unknown"):
+
+```json
+"compat": {"systems": ["flaircon", "flairiumos"], "arch": ["x86_64"],
+           "min_shell": "0.3", "codename": "Magic Console"},
+"images": {"icon": "files/share/images/icon.png",
+           "hero": "files/share/images/hero.png",
+           "screenshots": ["files/share/images/shot1.png"]}
+```
+
+Known systems: `flaircon` (FlairCon / Magic Console), `flairiumos`,
+`flairos`. The AirP tool (v0.3.0) creates/verifies both blocks
+(`--systems`, `--arch`, `--codename`, `--min-shell`, image flags);
+`airp info` prints "runs on: FlairCon (Magic Console) ✓ · …".
+All four games (Ember 2048/Snake/Mines, Luanti) were repackaged with
+compat + real title art and pass `airp verify`. The shell blocks
+launch of an incompatible package with the reason (tested with a
+deliberately incompatible package, then removed). Image paths are
+validated (inside `files/`, png/jpg, size-capped, no symlinks);
+packages without art get a clean solid-color fallback.
+
+### Dynamic registration — not on disk, not shown
+
+Home/My games tiles come ONLY from `.airp` files actually in the
+airp dir (plus the Store card). Mock/Porting tiles are gone from
+installed views; coming-soon titles live in the Store. The shell
+rescans on entering Home/Games/Store, on **R**, and automatically
+when the airp directory changes (name+size signature checked ~1 s) —
+add/remove a file and tiles follow without a restart.
+
+### AirP Store (local-first)
+
+`airp-store/index.json` + payloads in `airp-store/packages/`
+(symlinks to `airp/` in-repo, so nothing is duplicated). Entries show
+name, version, size, compat badges and real Installed/Install/
+Update/Coming soon state from disk. Install verifies the index
+SHA-256, copies into the airp dir, and the tile registers instantly;
+uninstall removes it. Luanti is listed as **"Luanti for FlairCon
+(Magic Console)"**. No remote server yet — `store_index_url` in
+settings.json is ready for one. CLI: `--store list|install|uninstall`.
+
+### Per-user theme color
+
+Each account has `theme_color` in acct.json (default ember
+`#ff8c42`). Settings → Personalization: 8 curated swatches + custom
+hex. Applies immediately shell-wide (accent, Play, focus, cursor
+dot, dock, profile) and follows the profile when switching players.
+CLI: `--acct theme <username> <#hex|name>`.
+
+### Cursor + any controller
+
+Custom FlairCon cursor (`assets/flaircon-cursor*.svg/png`): sky arrow,
+ember hotspot dot in your theme color, hover/pressed states; system
+cursor hidden over the shell in cursor mode (**C**).
+
+Any standard controller — Xbox One/Series, DualShock 4, DualSense,
+Switch Pro, 8BitDo, generic USB/Bluetooth HID — via Linux evdev
+positional codes (`src/controller.rs`, no new crates), hotplug,
+connected name shown on Home/dock. Mapping: D-pad/sticks move,
+**A** select, **B** back, **X** guide, **Y** store, **LB/RB**
+sections, Start guide, Select players. Deadzone + repeat built in.
+Physical pads are untested in the sandbox (no `/dev/input`); the
+mapping pipeline is unit-tested with synthetic evdev events, and
+Developer options has a live controller test screen. Launched games
+read the pad themselves (never grabbed by the shell).
+
+### Settings — everything, honestly
+
+Profile & accounts, Personalization, Display, Audio, Network,
+Controllers & input, Storage (real package sizes + cache clear),
+Apps & packages, Security, System info, About. Working settings
+persist (acct.json per user, `settings.json` system); not-yet-real
+ones (mixer volume, display scaling) say so — no fake toggles.
+
+**Developer mode:** Settings → System info → tap **Build** 10 times
+(countdown toasts from 4 steps away) → unlocked permanently in
+settings.json until disabled in Developer options (debug overlay,
+FPS toggle, verbose log, rescan, acct/settings viewer, controller
+test). It never bypasses the .airp launch prompt or the bootloader.
+
+**Bootloader policy:** locked by default, but it's the owner's
+hardware — unlock from the Ctrl+D admin menu with the admin password
+after clear warnings; it depends on whoever owns it next. State
+shows in Settings → Security and at boot; relock in the same menu.
+Developer mode does not unlock the bootloader by itself.
+
+## Screens (v0.4, historical)
 
 All real Slint elements, all reachable in-app and renderable headless
 with `--screen <name>`. Profiles/sign-up/PIN, Games tiles, the security

@@ -35,6 +35,11 @@ for d in luanti luanti-data luanti-game-minetest libcivetweb1 \
     cp "$ROOT/usr/share/doc/$d/copyright" \
        "packaging/files/share/doc/$d/" 2>/dev/null || true
 done
+# Title art (hero/icon/shot1, composed from Luanti's own assets by
+# ../../scripts/make_title_art.py; see README art/license note).
+mkdir -p packaging/files/share/images
+cp images/hero.png images/icon.png images/shot1.png \
+   packaging/files/share/images/
 AIRP=${AIRP:-$HOME/workspace/AirP/target/release/airp}
 "$AIRP" make packaging --out ../../airp/luanti-5.15.2.airp
 "$AIRP" verify ../../airp/luanti-5.15.2.airp

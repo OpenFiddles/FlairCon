@@ -1,10 +1,30 @@
 {
-  "arch": ["x86_64"],
+  "arch": [
+    "x86_64"
+  ],
+  "compat": {
+    "arch": [
+      "x86_64"
+    ],
+    "codename": "Magic Console",
+    "min_shell": "0.3",
+    "systems": [
+      "flaircon",
+      "flairiumos"
+    ]
+  },
   "conflicts": [],
-  "description": "Luanti 5.15.2 — open voxel sandbox (formerly Minetest), Debian build packaged for FlairCon with bundled libraries and Minetest Game. Worlds save to ~/.local/share/flaircon/luanti.",
+  "description": "Luanti 5.15.2 \u2014 open voxel sandbox (formerly Minetest), Debian build packaged for FlairCon with bundled libraries and Minetest Game. Worlds save to ~/.local/share/flaircon/luanti.",
   "format": 2,
   "homepage": "https://www.luanti.org",
   "icon": "",
+  "images": {
+    "hero": "files/share/images/hero.png",
+    "icon": "files/share/images/icon.png",
+    "screenshots": [
+      "files/share/images/shot1.png"
+    ]
+  },
   "license": "LGPL-2.1-or-later",
   "maintainer": "OpenFiddles",
   "name": "luanti",

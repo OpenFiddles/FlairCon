@@ -1,0 +1,204 @@
+{
+  "format": 1,
+  "store": "FlairCon local store (Magic Console) \u2014 local-first, no remote server yet; payloads in packages/, hash-verified on install",
+  "packages": [
+    {
+      "name": "luanti",
+      "display_name": "Luanti for FlairCon (Magic Console)",
+      "version": "5.15.2",
+      "description": "Open voxel sandbox (formerly Minetest) with Minetest Game.",
+      "license": "LGPL-2.1-or-later",
+      "file": "packages/luanti-5.15.2.airp",
+      "size": 15582780,
+      "sha256": "7d793dc4961880d344880718dee235fdbef526557315098cf8f9bda5ae37c57f",
+      "compat": {
+        "systems": [
+          "flaircon",
+          "flairiumos"
+        ],
+        "arch": [
+          "x86_64"
+        ],
+        "min_shell": "0.3",
+        "codename": "Magic Console"
+      },
+      "status": "ready"
+    },
+    {
+      "name": "ember-2048",
+      "display_name": "Ember 2048",
+      "version": "1.0.0",
+      "description": "Slide and merge tiles to reach the ember tile.",
+      "license": "MIT",
+      "file": "packages/ember-2048-1.0.0.airp",
+      "size": 5392675,
+      "sha256": "4dd6d67d827521f660de834a8bdf587ff609ac04b3016b60e514bd3b31894705",
+      "compat": {
+        "systems": [
+          "flaircon",
+          "flairiumos"
+        ],
+        "arch": [
+          "x86_64"
+        ],
+        "min_shell": "0.3",
+        "codename": "Magic Console"
+      },
+      "status": "ready"
+    },
+    {
+      "name": "ember-snake",
+      "display_name": "Ember Snake",
+      "version": "1.0.0",
+      "description": "Eat embers, grow, and speed up.",
+      "license": "MIT",
+      "file": "packages/ember-snake-1.0.0.airp",
+      "size": 5359109,
+      "sha256": "388f58598228ad6f7cf7ec2aea83cbaecc439e0fd1bd6b50f75b1bc6632dfc7f",
+      "compat": {
+        "systems": [
+          "flaircon",
+          "flairiumos"
+        ],
+        "arch": [
+          "x86_64"
+        ],
+        "min_shell": "0.3",
+        "codename": "Magic Console"
+      },
+      "status": "ready"
+    },
+    {
+      "name": "ember-mines",
+      "display_name": "Ember Mines",
+      "version": "1.0.0",
+      "description": "Minesweeper 9x9 with 10 ember mines.",
+      "license": "MIT",
+      "file": "packages/ember-mines-1.0.0.airp",
+      "size": 5368222,
+      "sha256": "06a490a561335b59357aae8a9b9fdf90b9413e007fdfccc351e7de9278bb8aad",
+      "compat": {
+        "systems": [
+          "flaircon",
+          "flairiumos"
+        ],
+        "arch": [
+          "x86_64"
+        ],
+        "min_shell": "0.3",
+        "codename": "Magic Console"
+      },
+      "status": "ready"
+    },
+    {
+      "name": "supertuxkart",
+      "display_name": "SuperTuxKart",
+      "version": "",
+      "description": "Kart racing.",
+      "license": "",
+      "file": "",
+      "size": 0,
+      "sha256": "",
+      "compat": {
+        "systems": [
+          "flaircon",
+          "flairiumos"
+        ],
+        "arch": [
+          "x86_64"
+        ],
+        "min_shell": "0.3",
+        "codename": "Magic Console"
+      },
+      "status": "porting"
+    },
+    {
+      "name": "0ad",
+      "display_name": "0 A.D.",
+      "version": "",
+      "description": "Historical strategy.",
+      "license": "",
+      "file": "",
+      "size": 0,
+      "sha256": "",
+      "compat": {
+        "systems": [
+          "flaircon",
+          "flairiumos"
+        ],
+        "arch": [
+          "x86_64"
+        ],
+        "min_shell": "0.3",
+        "codename": "Magic Console"
+      },
+      "status": "planned"
+    },
+    {
+      "name": "openarena",
+      "display_name": "OpenArena",
+      "version": "",
+      "description": "Arena shooter.",
+      "license": "",
+      "file": "",
+      "size": 0,
+      "sha256": "",
+      "compat": {
+        "systems": [
+          "flaircon",
+          "flairiumos"
+        ],
+        "arch": [
+          "x86_64"
+        ],
+        "min_shell": "0.3",
+        "codename": "Magic Console"
+      },
+      "status": "planned"
+    },
+    {
+      "name": "xonotic",
+      "display_name": "Xonotic",
+      "version": "",
+      "description": "Fast FPS.",
+      "license": "",
+      "file": "",
+      "size": 0,
+      "sha256": "",
+      "compat": {
+        "systems": [
+          "flaircon",
+          "flairiumos"
+        ],
+        "arch": [
+          "x86_64"
+        ],
+        "min_shell": "0.3",
+        "codename": "Magic Console"
+      },
+      "status": "planned"
+    },
+    {
+      "name": "retroarch",
+      "display_name": "RetroArch",
+      "version": "",
+      "description": "Retro library.",
+      "license": "",
+      "file": "",
+      "size": 0,
+      "sha256": "",
+      "compat": {
+        "systems": [
+          "flaircon",
+          "flairiumos"
+        ],
+        "arch": [
+          "x86_64"
+        ],
+        "min_shell": "0.3",
+        "codename": "Magic Console"
+      },
+      "status": "porting"
+    }
+  ]
+}
