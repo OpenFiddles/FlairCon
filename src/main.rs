@@ -85,7 +85,7 @@ fn color_light(s: &str) -> slint::Color {
 const MOCK_GAMES: &[(&str, &str, &str, &str, &str)] = &[
     ("SuperTuxKart", "Kart racing", "▶", "#2e7fc2", "Porting"),
     ("0 A.D.", "Strategy", "◆", "#b8860b", "Planned"),
-    ("Luanti", "Voxel sandbox", "▣", "#1f9d8f", "Porting"),
+    // Luanti is a real .airp package now (airp/luanti-*.airp) — Ready tile comes from the scan.
     ("OpenArena", "Arena shooter", "◎", "#c24f7e", "Planned"),
     ("Xonotic", "Fast FPS", "✦", "#6d4fc2", "Planned"),
     ("RetroArch", "Retro library", "⬢", "#e86a2a", "Porting"),

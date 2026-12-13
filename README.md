@@ -27,7 +27,7 @@ prompt, dock and switcher now run on **real local accounts and real
 | Keyboard | `mockup-keyboard.png` | On-screen QWERTY with highlighted key + search field |
 | Cursor | `mockup-cursor.png` | Mouse-cursor mode over a FruitVM app window |
 | Security | `mockup-security.png` | `.airp` prompt with the real filename, size, SHA-256 and manifest; Allow extracts + launches, Deny returns |
-| Games | `mockup-games.png` | Real `.airp` packages first (Ready), then SuperTuxKart, 0 A.D., Luanti, OpenArena, Xonotic, RetroArch with honest Porting/Planned chips |
+| Games | `mockup-games.png` | Real `.airp` packages first (Ready — Ember 2048/Snake/Mines + Luanti), then SuperTuxKart, 0 A.D., OpenArena, Xonotic, RetroArch with honest Porting/Planned chips |
 | Switcher | `mockup-switcher.png` | The real running app (name, version, pid); K closes it for real |
 | Launch | `mockup-launch.png` | "Launching Ember Racer.airp — one file, verified, sandboxed" |
 
@@ -80,6 +80,16 @@ and payload entrypoint `files/bin/<name>`.
   reports pid/exit, and kills it if still running. `--self-test-ui`
   drives sign-up → PIN → security → Allow → close headless (point
   `FLAIRCON_ACCT` at a temp file; it creates a `selftest` account).
+
+### Luanti
+
+`airp/luanti-5.15.2.airp` (14 MB) is a real port, not a mock: Debian's
+Luanti 5.15.2 build (official Luanti publishes no Linux binary) with
+Minetest Game and its needed libraries bundled, packaged with the AirP
+tool. Worlds save to `~/.local/share/flaircon/luanti`. Launch proof:
+`luanti-launched.png` (main menu rendered under Xvfb/software GL via
+`--airp launch luanti`). Details, license and repackage steps:
+[`games/luanti/README.md`](games/luanti/README.md). x86_64 only.
 
 ## Why Slint
 

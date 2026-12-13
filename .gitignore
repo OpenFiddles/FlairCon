@@ -1,3 +1,4 @@
 /target
 games/*/target
 games/*/packaging/files/bin/*
+games/luanti/packaging/files/

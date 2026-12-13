@@ -1,0 +1,15 @@
+{
+  "arch": ["x86_64"],
+  "conflicts": [],
+  "description": "Luanti 5.15.2 — open voxel sandbox (formerly Minetest), Debian build packaged for FlairCon with bundled libraries and Minetest Game. Worlds save to ~/.local/share/flaircon/luanti.",
+  "format": 2,
+  "homepage": "https://www.luanti.org",
+  "icon": "",
+  "license": "LGPL-2.1-or-later",
+  "maintainer": "OpenFiddles",
+  "name": "luanti",
+  "provides": [],
+  "release": 1,
+  "requires": {},
+  "version": "5.15.2"
+}
