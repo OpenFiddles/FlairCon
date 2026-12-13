@@ -1,0 +1,21 @@
+[package]
+name = "magic-console-shell"
+version = "0.2.0"
+edition = "2021"
+description = "Magic Console shell — OpenFiddles console UI in Rust + Slint (real UI elements)"
+license = "MIT"
+
+# Slint with the software renderer: declarative UI elements, no GPU required.
+# default-features off keeps the dependency tree as light as Slint allows.
+[dependencies]
+slint = { version = "1", default-features = false, features = ["std", "backend-winit", "renderer-software", "compat-1-18"] }
+
+[build-dependencies]
+slint-build = "1"
+
+[profile.release]
+opt-level = 1
+lto = false
+codegen-units = 16
+strip = true
+panic = "abort"
