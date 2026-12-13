@@ -1,0 +1,17 @@
+[package]
+name = "flaircon-sdk"
+version = "0.1.0"
+edition = "2021"
+description = "FlairCon (Magic Console) developer SDK: Vulkan/OpenGL/software graphics, input, accounts, saves, achievements, audio, LAN net, store, toasts"
+license = "MIT"
+
+[dependencies]
+# wgpu: one API, Vulkan primary + OpenGL/GLES fallback (WebGPU-style).
+wgpu = { version = "30", default-features = false, features = ["std", "vulkan", "gles", "wgsl"] }
+winit = { version = "0.30", default-features = false, features = ["x11", "wayland", "rwh_06"] }
+image = { version = "0.25", default-features = false, features = ["png"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+zip = { version = "2", default-features = false, features = ["deflate"] }
+pollster = "0.4"
+bytemuck = { version = "1", features = ["derive"] }
